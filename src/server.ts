@@ -1,20 +1,16 @@
-import Fastify from "fastify";
+import "dotenv/config";
+import { buildApp } from "./app.js";
 
-const app = Fastify({
-  logger: true,
-});
+const app = buildApp();
 
-app.get("/health", async () => {
-  return {
-    status: "ok",
-  };
-});
+const port = Number(process.env.PORT) || 3000;
+const host = process.env.HOST || "127.0.0.1";
 
 const start = async () => {
   try {
     await app.listen({
-      port: 3000,
-      host: "127.0.0.1",
+      port,
+      host
     });
   } catch (error) {
     app.log.error(error);
