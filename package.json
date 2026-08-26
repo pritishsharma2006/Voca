@@ -2,9 +2,12 @@
   "name": "voca",
   "version": "1.0.0",
   "description": "",
+  "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+      "dev": "tsx watch src/server.ts",
+      "start": "node dist/server.js",
+      "build": "tsc"
   },
   "keywords": [],
   "author": "",
