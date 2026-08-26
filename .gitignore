@@ -4,3 +4,7 @@ node_modules/
 dist/
 coverage/
 *.log
+.agents/
+.claude/
+.cursor/
+.devin/

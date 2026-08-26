@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: voca-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: voca
+      POSTGRES_PASSWORD: voca_dev_password
+      POSTGRES_DB: voca
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
