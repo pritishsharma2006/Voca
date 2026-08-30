@@ -1,9 +1,174 @@
 // use prisma-next
 
 model User {
+  id             Int      @id @default(autoincrement())
+  username       String   @unique
+  email          String   @unique
+  password       String
+  verifiedStatus Boolean  @default(false)
+
+  posts          Post[]
+  comments       Comment[]
+  bookmarks      Bookmark[]
+  reshares       Reshare[]
+
+  followers      Follow[] @relation("Following")
+  following      Follow[] @relation("Follower")
+
+  reportsMade       Report[]
+  moderationActions ModerationAction[] @relation("ModeratorActions")
+
+  createdAt      TimestamptzString @default(now())
+  updatedAt      temporal.updatedAtString()
+}
+
+model Post {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  audioId      Int      @unique
+  status       String
+  visibility   String
+  isAnonymous  Boolean  @default(false)
+  likeCount    Int      @default(0)
+
+  user         User       @relation(fields: [userId], references: [id])
+  audio        Audio      @relation(fields: [audioId], references: [id])
+  comments     Comment[]
+  bookmarks    Bookmark[]
+  reshares     Reshare[]
+  categories  PostCategory[]
+  tags        PostTag[]
+  reports     Report[]
+
+  createdAt    TimestamptzString @default(now())
+  updatedAt    temporal.updatedAtString()
+}
+
+model Audio {
+  id          Int      @id @default(autoincrement())
+  audioRef    String
+  length      Int
+
+  post        Post?
+}
+
+model Comment {
+  id          Int      @id @default(autoincrement())
+  content     String
+  userId      Int
+  postId      Int
+
+  user        User     @relation(fields: [userId], references: [id])
+  post        Post     @relation(fields: [postId], references: [id])
+
+  createdAt   TimestamptzString @default(now())
+  updatedAt   temporal.updatedAtString()
+}
+
+model Bookmark {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  postId      Int
+
+  user        User     @relation(fields: [userId], references: [id])
+  post        Post     @relation(fields: [postId], references: [id])
+
+  createdAt   TimestamptzString @default(now())
+  @@unique([userId, postId])
+}
+
+model Follow {
+  id           Int      @id @default(autoincrement())
+  followerId   Int
+  followingId  Int
+
+  follower     User     @relation("Follower", fields: [followerId], references: [id])
+  following    User     @relation("Following", fields: [followingId], references: [id])
+
+  createdAt    TimestamptzString @default(now())
+  @@unique([followerId, followingId])
+}
+
+model Reshare {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  postId      Int
+
+  user        User     @relation(fields: [userId], references: [id])
+  post        Post     @relation(fields: [postId], references: [id])
+
+  createdAt   TimestamptzString @default(now())
+  @@unique([userId, postId])
+}
+
+model Category {
   id        Int      @id @default(autoincrement())
-  username  String   @unique
-  email     String   @unique
+  name      String   @unique
+
+  posts     PostCategory[]
+
   createdAt TimestamptzString @default(now())
   updatedAt temporal.updatedAtString()
+}
+
+model PostCategory {
+  postId      Int
+  categoryId  Int
+
+  post        Post     @relation(fields: [postId], references: [id])
+  category    Category @relation(fields: [categoryId], references: [id])
+
+  createdAt   TimestamptzString @default(now())
+
+  @@id([postId, categoryId])
+}
+
+model Tag {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+
+  posts     PostTag[]
+
+  createdAt TimestamptzString @default(now())
+  updatedAt temporal.updatedAtString()
+}
+
+model PostTag {
+  postId    Int
+  tagId     Int
+
+  post      Post     @relation(fields: [postId], references: [id])
+  tag       Tag      @relation(fields: [tagId], references: [id])
+
+  createdAt TimestamptzString @default(now())
+
+  @@id([postId, tagId])
+}
+
+model Report {
+  id          Int      @id @default(autoincrement())
+  postId      Int
+  userId      Int
+  reason      String
+  status      String
+
+  post        Post     @relation(fields: [postId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+
+  actions     ModerationAction[]
+
+  createdAt   TimestamptzString @default(now())
+  updatedAt   temporal.updatedAtString()
+}
+
+model ModerationAction {
+  id           Int      @id @default(autoincrement())
+  reportId     Int
+  moderatorId  Int
+  action       String
+
+  report       Report   @relation(fields: [reportId], references: [id])
+  moderator    User     @relation("ModeratorActions", fields: [moderatorId], references: [id])
+
+  createdAt    TimestamptzString @default(now())
 }
