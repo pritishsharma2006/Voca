@@ -9,19 +9,49 @@ import { db } from './db';
 //   verifiedStatus: true
 // })
 
+  // const users = await db.orm.public.User.createAll([ // create many at once
+  //   {username: "raghu",email:"raghu@test.com",password:"test123",verifiedStatus:false},
+  //   {username: "shree",email:"shree@test.com",password:"test123",verifiedStatus:true},
+  //   {username: "sneha",email:"sneha@test.com",password:"test123",verifiedStatus:true},
+  //   {username: "hamza",email:"hamza@test.com",password:"test123",verifiedStatus:false}
+  // ]);
+
 // ***** READ ***** 
 // const users = await db.orm.public.User
 //   .select('id', 'username', 'email','verifiedStatus')
 //   .all();
 
+// const users = await db.orm.public.User.where({verifiedStatus: true}).all(); // for all
+// const users  = await db.orm.public.User.where({email:"leela@test.com"}).first() // one or null
+
+
 // ***** UPDATE *****
 // const users = await db.orm.public.User
-//       .where({username:"rahul"})
-//       .update({verifiedStatus: true})  
+//       .where({username:"leela"})
+//       .update({verifiedStatus: false})  
 
 // ***** DELETE *****
 // const users  = await db.orm.public.User
 //   .where({username:"akshay"})
 //   .delete()
 
-console.log(users);
+// ------------------------------------------------------------------------------------------------------------------------------------------------
+
+// *****  Data Access Logics *****
+
+import  {createUser,getUserById,getUserByEmail, updateUser, deleteUser}  from '../data/user';
+// const user = await createUser(
+//   'messi',
+//   'messi@test.com',
+//   'test123'
+// )
+
+// const user = await getUserById(2);
+
+// const user = await getUserByEmail("leela@test.com")
+
+// const user = await updateUser(2,"Ravi")
+
+// const user = await deleteUser(9);
+
+console.log(user);
