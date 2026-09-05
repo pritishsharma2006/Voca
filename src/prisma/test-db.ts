@@ -54,4 +54,67 @@ import  {createUser,getUserById,getUserByEmail, updateUser, deleteUser}  from '.
 
 // const user = await deleteUser(9);
 
-console.log(user);
+
+// ***** sort and paginate *****
+
+// const user = await db.orm.public.User
+//                 .select("id","username","email","verifiedStatus")
+//                 .orderBy((p)=>p.id.desc())
+//                 .limit(3)
+//                 .offset(3)
+//                 .all();
+
+// relations and Joins
+
+// const user = await db.orm.public.User
+//               .include("posts")
+//               .all();
+
+// console.dir(user,{depth:null});
+
+// const post = await db.orm.public.Post
+//               .include("user")
+//               .all();
+
+// console.log(post);
+
+// const user = await db.orm.public.User
+//               .select("username","email","id","verifiedStatus")
+//               .where((u)=>u.posts.some((p)=>p.status.eq("published")))
+//               .include("posts",(p)=>
+//                 p.select("id","audioId","status")
+//                  .where({status:"published"})
+//               )
+//               .all();
+
+// console.dir(user,{depth:null});
+
+
+
+// const user = await db.orm.public.Post
+//                 .where({id:2})
+//                 .update({status:"published"})
+// console.log(user);
+
+// Audio creation
+
+const audio = await db.orm.public.Audio
+                .create({
+                  audioRef: "test-audio-4",
+                  length: 110
+                })
+
+// const audio = await db.orm.public.Audio.all();
+
+// Post Creation
+
+// const post = await db.orm.public.Post.create({
+//     userId: 5,
+//     audioId: 3,
+//     status: "published",
+//     visibility: "public"
+// });
+
+// const post = await db.orm.public.Post.all();
+
+// console.log(post);
