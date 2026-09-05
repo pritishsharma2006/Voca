@@ -100,9 +100,10 @@ import  {createUser,getUserById,getUserByEmail, updateUser, deleteUser}  from '.
 
 const audio = await db.orm.public.Audio
                 .create({
-                  audioRef: "test-audio-4",
-                  length: 110
+                  audioRef: "test-audio-10",
+                  length: 140
                 })
+console.log(audio)
 
 // const audio = await db.orm.public.Audio.all();
 

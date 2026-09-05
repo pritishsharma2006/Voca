@@ -23,10 +23,23 @@ export async function getPostById(
             .first();
 }
 
-export async function getPosts(){
-    return await db.orm.public.Post
-            .select("id","userId","audioId","status","visibility")
-            .limit(2)
-            .orderBy((p) => p.createdAt.desc())
-            .all();
+export async function getPosts(
+    limit:number,
+    offset:number
+){
+    const rows = await db.orm.public.Post
+    .select("id","userId","audioId","status","visibility")
+    .limit(limit + 1)
+    .offset(offset)
+    .orderBy((p) => p.createdAt.desc())
+    .all();
+
+    let hasMore = false;
+
+    if (rows.length > limit) {
+        hasMore = true;
+    }
+    const posts = rows.slice(0, limit);
+    
+    return {posts,hasMore}
 }

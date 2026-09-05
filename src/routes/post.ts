@@ -41,8 +41,27 @@ export async function postRoutes(app:FastifyInstance){
         }) ;
     })
 
-    app.get("/posts", async ()=>{
-            const posts = await getPosts()
-            return posts;
+    app.get<{
+        Querystring:{
+            limit:string,
+            offset:string
+        }
+    }>("/posts", async (request,reply)=>{
+            const {limit="5",offset="0"} = request.query;
+            const limitNumber = Number(limit);
+            const offsetNumber = Number(offset);
+            if(
+                Number.isNaN(limitNumber) ||
+                Number.isNaN(offsetNumber) || 
+                limitNumber<=0 || 
+                offsetNumber<0 
+            ){
+                return reply.code(400).send({
+                    error:"Bad Request"
+                })
+            }
+            const finalLimit = Math.min(limitNumber, 5);
+            const posts = await getPosts(finalLimit,offsetNumber)
+            return reply.code(200).send(posts);
     })
 }
