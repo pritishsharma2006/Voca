@@ -1,45 +1,69 @@
-import { db } from "../prisma/db";
+// src/data/post.ts
+
+import { db } from "../prisma/db.js";
 
 export async function createPost(
     userId: number,
     audioId: number,
     status: string,
-    visibility: string,
-){
+    visibility: string
+) {
     return await db.orm.public.Post.create({
-        userId: userId,
-        audioId: audioId,
-        status: status,
-        visibility: visibility
-    })
+        userId,
+        audioId,
+        status,
+        visibility
+    });
 }
 
-export async function getPostById(
-    id:number
-){
+export async function getPostById(id: number) {
     return await db.orm.public.Post
-            .select("id","userId","audioId","status","visibility")
-            .where({id})
-            .first();
+        .select(
+            "id",
+            "userId",
+            "audioId",
+            "status",
+            "visibility"
+        )
+        .where({ id })
+        .first();
 }
 
-export async function getPosts(
-    limit:number,
-    offset:number
-){
+export async function getPosts(limit: number, offset: number) {
     const rows = await db.orm.public.Post
-    .select("id","userId","audioId","status","visibility")
-    .limit(limit + 1)
-    .offset(offset)
-    .orderBy((p) => p.createdAt.desc())
-    .all();
+        .select(
+            "id",
+            "userId",
+            "audioId",
+            "status",
+            "visibility"
+        )
+        .limit(limit + 1)
+        .offset(offset)
+        .orderBy((p) => p.createdAt.desc())
+        .all();
 
-    let hasMore = false;
+    const hasMore = rows.length > limit;
 
-    if (rows.length > limit) {
-        hasMore = true;
-    }
-    const posts = rows.slice(0, limit);
-    
-    return {posts,hasMore}
+    return {
+        posts: rows.slice(0, limit),
+        hasMore
+    };
+}
+
+export async function updatePost(
+    id: number,
+    status: string
+) {
+    return await db.orm.public.Post
+        .where({ id })
+        .update({
+            status
+        });
+}
+
+export async function deletePost(id: number) {
+    return await db.orm.public.Post
+        .where({ id })
+        .delete();
 }
