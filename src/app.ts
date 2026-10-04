@@ -8,6 +8,10 @@ import { followRoutes } from "./routes/follow.js";
 import { reshareRoutes } from "./routes/reshare.js";
 import { categoryRoutes } from "./routes/category.js";
 import { postCategoryRoutes } from "./routes/postCategory.js";
+import { tagRoutes } from "./routes/tag.js";
+import { postTagRoutes } from "./routes/postTag.js";
+import { reportRoutes } from "./routes/report.js";
+import { moderationActionRoutes } from "./routes/moderationAction.js";
 
 export function buildApp() {
     const app = Fastify({
@@ -29,6 +33,10 @@ export function buildApp() {
     app.register(reshareRoutes);
     app.register(categoryRoutes);
     app.register(postCategoryRoutes);
+    app.register(tagRoutes);
+    app.register(postTagRoutes);
+    app.register(reportRoutes);
+    app.register(moderationActionRoutes);
 
     return app;
 }

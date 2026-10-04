@@ -1,0 +1,37 @@
+import { db } from "../prisma/db.js";
+
+export async function createReport(
+  postId: number,
+  userId: number,
+  reason: string,
+  status: string
+) {
+  return await db.orm.public.Report.create({
+    postId,
+    userId,
+    reason,
+    status,
+  });
+}
+
+export async function getReportById(id: number) {
+  return await db.orm.public.Report
+    .select("id", "postId", "userId", "reason", "status")
+    .where({ id })
+    .first();
+}
+
+export async function updateReport(
+  id: number,
+  status: string
+) {
+  return await db.orm.public.Report
+    .where({ id })
+    .update({ status });
+}
+
+export async function deleteReport(id: number) {
+  return await db.orm.public.Report
+    .where({ id })
+    .delete();
+}
