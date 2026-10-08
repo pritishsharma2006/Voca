@@ -25,7 +25,7 @@ export async function getUserByEmail(
     email: string
 ){
     return await db.orm.public.User
-        .select("id","email","username")
+        .select("id","email","username","password")
         .where({email})
         .first();
 }

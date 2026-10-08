@@ -12,6 +12,8 @@ import { tagRoutes } from "./routes/tag.js";
 import { postTagRoutes } from "./routes/postTag.js";
 import { reportRoutes } from "./routes/report.js";
 import { moderationActionRoutes } from "./routes/moderationAction.js";
+import authPlugin from "./plugins/auth.js";
+import { authRoutes } from "./routes/auth.js";
 
 export function buildApp() {
     const app = Fastify({
@@ -37,6 +39,8 @@ export function buildApp() {
     app.register(postTagRoutes);
     app.register(reportRoutes);
     app.register(moderationActionRoutes);
+    app.register(authPlugin);
+    app.register(authRoutes);
 
     return app;
 }
