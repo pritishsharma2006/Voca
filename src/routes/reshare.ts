@@ -1,68 +1,112 @@
 import type { FastifyInstance } from "fastify";
 import {
-  createReshare,
-  getReshareById,
-  deleteReshare,
+    createReshare,
+    getReshareById,
+    deleteReshare,
 } from "../data/reshare.js";
+import { authenticate } from "../plugins/authenticate.js";
 
 export async function reshareRoutes(app: FastifyInstance) {
-  // Create reshare
-  app.post("/reshares", async (request, reply) => {
-    const { userId, postId } = request.body as {
-      userId: number;
-      postId: number;
-    };
 
-    const reshare = await createReshare(userId, postId);
+    // CREATE
+    app.post<{
+        Body: {
+            postId: number;
+        };
+    }>("/reshares", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
-    return reply.code(201).send(reshare);
-  });
+        const { postId } = request.body;
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
-  // Get reshare
-  app.get("/reshares/:id", async (request, reply) => {
-    const { id } = request.params as { id: string };
+        const reshare = await createReshare(userId, postId);
 
-    const reshareId = Number(id);
+        return reply.code(201).send(reshare);
+    });
 
-    if (!Number.isInteger(reshareId)) {
-      return reply.code(400).send({
-        error: "Invalid reshare ID",
-      });
-    }
 
-    const reshare = await getReshareById(reshareId);
+    // READ
+    app.get<{
+        Params: {
+            id: string;
+        };
+    }>("/reshares/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
-    if (!reshare) {
-      return reply.code(404).send({
-        error: "Reshare not found",
-      });
-    }
+        const id = Number(request.params.id);
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
-    return reply.code(200).send(reshare);
-  });
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return reply.code(400).send({
+                error: "Invalid reshare ID",
+            });
+        }
 
-  // Delete reshare
-  app.delete("/reshares/:id", async (request, reply) => {
-    const { id } = request.params as { id: string };
+        const reshare = await getReshareById(id);
 
-    const reshareId = Number(id);
+        if (!reshare) {
+            return reply.code(404).send({
+                error: "Reshare not found",
+            });
+        }
 
-    if (!Number.isInteger(reshareId)) {
-      return reply.code(400).send({
-        error: "Invalid reshare ID",
-      });
-    }
+        if (reshare.userId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot access another user's reshare",
+            });
+        }
 
-    const existing = await getReshareById(reshareId);
+        return reply.code(200).send(reshare);
+    });
 
-    if (!existing) {
-      return reply.code(404).send({
-        error: "Reshare not found",
-      });
-    }
 
-    await deleteReshare(reshareId);
+    // DELETE
+    app.delete<{
+        Params: {
+            id: string;
+        };
+    }>("/reshares/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
-    return reply.code(204).send();
-  });
+        const id = Number(request.params.id);
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return reply.code(400).send({
+                error: "Invalid reshare ID",
+            });
+        }
+
+        const existing = await getReshareById(id);
+
+        if (!existing) {
+            return reply.code(404).send({
+                error: "Reshare not found",
+            });
+        }
+
+        if (existing.userId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot delete another user's reshare",
+            });
+        }
+
+        await deleteReshare(id, userId);
+
+        return reply.code(204).send();
+    });
 }

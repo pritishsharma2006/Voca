@@ -1,12 +1,21 @@
 import type { FastifyInstance } from "fastify";
-import { getUserById } from "../data/user.js";
-import { createUser } from "../data/user.js";
+import {
+    getUserById,
+    updateUser,
+    deleteUser
+} from "../data/user.js";
+import { authenticate } from "../plugins/authenticate.js";
 
 export async function userRoutes(app: FastifyInstance) {
-    app.get<{ Params: { id: string } }>("/users/:id", async (request, reply) => {
-        const id: number = Number(request.params.id);
 
-        if (Number.isNaN(id)) {
+    // READ PUBLIC PROFILE
+    app.get<{
+        Params: { id: string };
+    }>("/users/:id", async (request, reply) => {
+
+        const id = Number(request.params.id);
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
@@ -16,28 +25,88 @@ export async function userRoutes(app: FastifyInstance) {
 
         if (!user) {
             return reply.code(404).send({
-                error: "user not found"
+                error: "User Not Found"
             });
         }
 
-        return user;
+        return reply.code(200).send(user);
     });
 
 
-    app.post<{
-        Body: {
-        username: string;
-        email: string;
-        password: string;
+    // CREATE USER
+    // we can create a user using /auth/register route
+
+
+    // UPDATE PROFILE
+    app.patch<{
+        Params: { id: string };
+        Body: { username: string };
+    }>("/users/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
+
+        const id = Number(request.params.id);
+        const { username } = request.body;
+
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
         };
-    }>("/users",async (request,reply)=>{
-        const { username, email, password } = request.body;
-        const user  = await createUser(username,email,password);
-        return reply.code(201).send({
-            id:user.id,
-            username : user.username,
-            email: user.email,
-            verifiedStatus: user.verifiedStatus
-        });
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return reply.code(400).send({
+                error: "Bad Request"
+            });
+        }
+
+        if (id !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You can only update your own profile"
+            });
+        }
+
+        const user = await updateUser(id, username);
+
+        if (!user) {
+            return reply.code(404).send({
+                error: "User Not Found"
+            });
+        }
+
+        return reply.code(200).send(user);
+    });
+
+
+    // DELETE ACCOUNT
+    app.delete<{
+        Params: { id: string };
+    }>("/users/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
+
+        const id = Number(request.params.id);
+
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return reply.code(400).send({
+                error: "Bad Request"
+            });
+        }
+
+        if (id !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You can only delete your own account"
+            });
+        }
+
+        await deleteUser(id);
+
+        return reply.code(204).send();
     });
 }

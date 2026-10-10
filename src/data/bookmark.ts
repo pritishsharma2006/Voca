@@ -21,8 +21,11 @@ export async function getBookmarkById(id: number) {
         .first();
 }
 
-export async function deleteBookmark(id: number) {
+export async function deleteBookmark(
+    id: number,
+    userId: number
+) {
     return await db.orm.public.Bookmark
-        .where({ id })
+        .where({ id, userId })
         .delete();
 }

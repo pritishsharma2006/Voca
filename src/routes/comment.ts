@@ -5,6 +5,7 @@ import {
     updateComment,
     deleteComment
 } from "../data/comment.js";
+import { authenticate } from "../plugins/authenticate.js";
 
 export async function commentRoutes(app: FastifyInstance) {
 
@@ -12,16 +13,17 @@ export async function commentRoutes(app: FastifyInstance) {
     app.post<{
         Body: {
             content: string;
-            userId: number;
             postId: number;
         };
-    }>("/comments", async (request, reply) => {
+    }>("/comments", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
-        const {
-            content,
-            userId,
-            postId
-        } = request.body;
+        const { content, postId } = request.body;
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
         const comment = await createComment(
             content,
@@ -42,7 +44,7 @@ export async function commentRoutes(app: FastifyInstance) {
 
         const id = Number(request.params.id);
 
-        if (Number.isNaN(id)) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
@@ -68,18 +70,39 @@ export async function commentRoutes(app: FastifyInstance) {
         Body: {
             content: string;
         };
-    }>("/comments/:id", async (request, reply) => {
+    }>("/comments/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
         const id = Number(request.params.id);
         const { content } = request.body;
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
-        if (Number.isNaN(id)) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
         }
 
-        const comment = await updateComment(id, content);
+        const existingComment = await getCommentById(id);
+
+        if (!existingComment) {
+            return reply.code(404).send({
+                error: "Comment Not Found"
+            });
+        }
+
+        if (existingComment.userId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot modify another user's comment"
+            });
+        }
+
+        const comment = await updateComment(id, userId, content);
 
         if (!comment) {
             return reply.code(404).send({
@@ -96,11 +119,17 @@ export async function commentRoutes(app: FastifyInstance) {
         Params: {
             id: string;
         };
-    }>("/comments/:id", async (request, reply) => {
+    }>("/comments/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
         const id = Number(request.params.id);
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
-        if (Number.isNaN(id)) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
@@ -114,7 +143,14 @@ export async function commentRoutes(app: FastifyInstance) {
             });
         }
 
-        await deleteComment(id);
+        if (existingComment.userId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot delete another user's comment"
+            });
+        }
+
+        await deleteComment(id, userId);
 
         return reply.code(204).send();
     });

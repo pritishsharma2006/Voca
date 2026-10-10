@@ -1,49 +1,42 @@
-import { db } from '../prisma/db';
+import { db } from "../prisma/db.js";
 
 export async function createUser(
     username: string,
     email: string,
     password: string
-){
-        return await db.orm.public.User.create({
-            username: username,
-            email: email,
-            password: password
-        });
-} 
+) {
+    return await db.orm.public.User.create({
+        username,
+        email,
+        password
+    });
+}
 
-export async function getUserById(
-    id: number
-){
+export async function getUserById(id: number) {
     return await db.orm.public.User
-        .select("id","username","email")
-        .where({id})
+        .select("id", "username", "email")
+        .where({ id })
         .first();
 }
 
-export async function getUserByEmail(
-    email: string
-){
+export async function getUserByEmail(email: string) {
     return await db.orm.public.User
-        .select("id","email","username","password")
-        .where({email})
+        .select("id", "email", "username", "password")
+        .where({ email })
         .first();
 }
 
 export async function updateUser(
-    id:number,
+    id: number,
     username: string
-){
+) {
     return await db.orm.public.User
-        .where({id})
-        .update({username});
+        .where({ id })
+        .update({ username });
 }
 
-export async function deleteUser(
-    id: number
-){
+export async function deleteUser(id: number) {
     return await db.orm.public.User
-        .where({id})
+        .where({ id })
         .delete();
 }
-

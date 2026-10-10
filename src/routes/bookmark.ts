@@ -4,21 +4,24 @@ import {
     getBookmarkById,
     deleteBookmark
 } from "../data/bookmark.js";
+import { authenticate } from "../plugins/authenticate.js";
 
 export async function bookmarkRoutes(app: FastifyInstance) {
 
     // CREATE
     app.post<{
         Body: {
-            userId: number;
             postId: number;
         };
-    }>("/bookmarks", async (request, reply) => {
+    }>("/bookmarks", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
-        const {
-            userId,
-            postId
-        } = request.body;
+        const { postId } = request.body;
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
         const bookmark = await createBookmark(
             userId,
@@ -34,11 +37,17 @@ export async function bookmarkRoutes(app: FastifyInstance) {
         Params: {
             id: string;
         };
-    }>("/bookmarks/:id", async (request, reply) => {
+    }>("/bookmarks/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
         const id = Number(request.params.id);
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
-        if (Number.isNaN(id)) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
@@ -52,6 +61,13 @@ export async function bookmarkRoutes(app: FastifyInstance) {
             });
         }
 
+        if (bookmark.userId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot access another user's bookmark"
+            });
+        }
+
         return reply.code(200).send(bookmark);
     });
 
@@ -61,11 +77,17 @@ export async function bookmarkRoutes(app: FastifyInstance) {
         Params: {
             id: string;
         };
-    }>("/bookmarks/:id", async (request, reply) => {
+    }>("/bookmarks/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
         const id = Number(request.params.id);
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
-        if (Number.isNaN(id)) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
@@ -79,7 +101,14 @@ export async function bookmarkRoutes(app: FastifyInstance) {
             });
         }
 
-        await deleteBookmark(id);
+        if (existingBookmark.userId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot delete another user's bookmark"
+            });
+        }
+
+        await deleteBookmark(id, userId);
 
         return reply.code(204).send();
     });

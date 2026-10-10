@@ -53,17 +53,19 @@ export async function getPosts(limit: number, offset: number) {
 
 export async function updatePost(
     id: number,
+    userId: number,
     status: string
 ) {
     return await db.orm.public.Post
-        .where({ id })
-        .update({
-            status
-        });
+        .where({ id, userId })
+        .update({ status });
 }
 
-export async function deletePost(id: number) {
+export async function deletePost(
+    id: number,
+    userId: number
+) {
     return await db.orm.public.Post
-        .where({ id })
+        .where({ id, userId })
         .delete();
 }

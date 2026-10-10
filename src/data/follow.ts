@@ -21,8 +21,11 @@ export async function getFollowById(id: number) {
         .first();
 }
 
-export async function deleteFollow(id: number) {
+export async function deleteFollow(
+    id: number,
+    followerId: number
+) {
     return await db.orm.public.Follow
-        .where({ id })
+        .where({ id, followerId })
         .delete();
 }

@@ -8,25 +8,26 @@ import {
     updatePost,
     deletePost
 } from "../data/post.js";
+import { authenticate } from "../plugins/authenticate.js";
 
 export async function postRoutes(app: FastifyInstance) {
 
-    // CREATE
+    // CREATE — authenticated user creates their own post
     app.post<{
         Body: {
-            userId: number;
             audioId: number;
             status: string;
             visibility: string;
         };
-    }>("/posts", async (request, reply) => {
+    }>("/posts", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
-        const {
-            userId,
-            audioId,
-            status,
-            visibility
-        } = request.body;
+        const { audioId, status, visibility } = request.body;
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
         const post = await createPost(
             userId,
@@ -39,7 +40,7 @@ export async function postRoutes(app: FastifyInstance) {
     });
 
 
-    // READ ONE
+    // READ ONE — public
     app.get<{
         Params: {
             id: string;
@@ -48,7 +49,7 @@ export async function postRoutes(app: FastifyInstance) {
 
         const id = Number(request.params.id);
 
-        if (Number.isNaN(id)) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
@@ -66,7 +67,7 @@ export async function postRoutes(app: FastifyInstance) {
     });
 
 
-    // READ MANY + PAGINATION
+    // READ MANY + PAGINATION — public
     app.get<{
         Querystring: {
             limit?: string;
@@ -83,8 +84,8 @@ export async function postRoutes(app: FastifyInstance) {
         const offsetNumber = Number(offset);
 
         if (
-            Number.isNaN(limitNumber) ||
-            Number.isNaN(offsetNumber) ||
+            !Number.isSafeInteger(limitNumber) ||
+            !Number.isSafeInteger(offsetNumber) ||
             limitNumber <= 0 ||
             offsetNumber < 0
         ) {
@@ -104,7 +105,7 @@ export async function postRoutes(app: FastifyInstance) {
     });
 
 
-    // UPDATE
+    // UPDATE — only the owner can update
     app.patch<{
         Params: {
             id: string;
@@ -112,39 +113,18 @@ export async function postRoutes(app: FastifyInstance) {
         Body: {
             status: string;
         };
-    }>("/posts/:id", async (request, reply) => {
+    }>("/posts/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
         const id = Number(request.params.id);
         const { status } = request.body;
-
-        if (Number.isNaN(id)) {
-            return reply.code(400).send({
-                error: "Bad Request"
-            });
-        }
-
-        const post = await updatePost(id, status);
-
-        if (!post) {
-            return reply.code(404).send({
-                error: "Post Not Found"
-            });
-        }
-
-        return reply.code(200).send(post);
-    });
-
-
-    // DELETE
-    app.delete<{
-        Params: {
-            id: string;
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
         };
-    }>("/posts/:id", async (request, reply) => {
 
-        const id = Number(request.params.id);
-
-        if (Number.isNaN(id)) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
@@ -158,7 +138,62 @@ export async function postRoutes(app: FastifyInstance) {
             });
         }
 
-        await deletePost(id);
+        if (existingPost.userId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot modify another user's post"
+            });
+        }
+
+        const post = await updatePost(id, userId, status);
+
+        if (!post) {
+            return reply.code(404).send({
+                error: "Post Not Found"
+            });
+        }
+
+        return reply.code(200).send(post);
+    });
+
+
+    // DELETE — only the owner can delete
+    app.delete<{
+        Params: {
+            id: string;
+        };
+    }>("/posts/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
+
+        const id = Number(request.params.id);
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return reply.code(400).send({
+                error: "Bad Request"
+            });
+        }
+
+        const existingPost = await getPostById(id);
+
+        if (!existingPost) {
+            return reply.code(404).send({
+                error: "Post Not Found"
+            });
+        }
+
+        if (existingPost.userId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot delete another user's post"
+            });
+        }
+
+        await deletePost(id, userId);
 
         return reply.code(204).send();
     });

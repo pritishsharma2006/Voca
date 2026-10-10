@@ -26,17 +26,19 @@ export async function getCommentById(id: number) {
 
 export async function updateComment(
     id: number,
+    userId: number,
     content: string
 ) {
     return await db.orm.public.Comment
-        .where({ id })
-        .update({
-            content
-        });
+        .where({ id, userId })
+        .update({ content });
 }
 
-export async function deleteComment(id: number) {
+export async function deleteComment(
+    id: number,
+    userId: number
+) {
     return await db.orm.public.Comment
-        .where({ id })
+        .where({ id, userId })
         .delete();
 }

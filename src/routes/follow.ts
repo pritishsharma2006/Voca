@@ -4,24 +4,39 @@ import {
     getFollowById,
     deleteFollow
 } from "../data/follow.js";
+import { authenticate } from "../plugins/authenticate.js";
 
 export async function followRoutes(app: FastifyInstance) {
 
     // CREATE
     app.post<{
         Body: {
-            followerId: number;
             followingId: number;
         };
-    }>("/follows", async (request, reply) => {
+    }>("/follows", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
-        const {
-            followerId,
-            followingId
-        } = request.body;
+        const { followingId } = request.body;
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
+
+        if (!Number.isSafeInteger(followingId) || followingId <= 0) {
+            return reply.code(400).send({
+                error: "Bad Request"
+            });
+        }
+
+        if (followingId === userId) {
+            return reply.code(400).send({
+                error: "You cannot follow yourself"
+            });
+        }
 
         const follow = await createFollow(
-            followerId,
+            userId,
             followingId
         );
 
@@ -34,11 +49,17 @@ export async function followRoutes(app: FastifyInstance) {
         Params: {
             id: string;
         };
-    }>("/follows/:id", async (request, reply) => {
+    }>("/follows/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
         const id = Number(request.params.id);
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
-        if (Number.isNaN(id)) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
@@ -52,6 +73,13 @@ export async function followRoutes(app: FastifyInstance) {
             });
         }
 
+        if (follow.followerId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot access another user's follow relationship"
+            });
+        }
+
         return reply.code(200).send(follow);
     });
 
@@ -61,11 +89,17 @@ export async function followRoutes(app: FastifyInstance) {
         Params: {
             id: string;
         };
-    }>("/follows/:id", async (request, reply) => {
+    }>("/follows/:id", {
+        preHandler: authenticate
+    }, async (request, reply) => {
 
         const id = Number(request.params.id);
+        const { userId } = request.user as {
+            userId: number;
+            username: string;
+        };
 
-        if (Number.isNaN(id)) {
+        if (!Number.isSafeInteger(id) || id <= 0) {
             return reply.code(400).send({
                 error: "Bad Request"
             });
@@ -79,7 +113,14 @@ export async function followRoutes(app: FastifyInstance) {
             });
         }
 
-        await deleteFollow(id);
+        if (existingFollow.followerId !== userId) {
+            return reply.code(403).send({
+                error: "Forbidden",
+                message: "You cannot unfollow on behalf of another user"
+            });
+        }
+
+        await deleteFollow(id, userId);
 
         return reply.code(204).send();
     });

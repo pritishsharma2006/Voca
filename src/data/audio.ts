@@ -39,3 +39,10 @@ export async function deleteAudio(id: number) {
         .where({ id })
         .delete();
 }
+
+export async function getAudioOwnerById(audioId: number) {
+    return await db.orm.public.Post
+        .select("userId")
+        .where({ audioId })
+        .first();
+}
