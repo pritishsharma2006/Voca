@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import argon2 from "argon2";
 import { createUser, getUserByEmail } from "../data/user.js";
+import { authenticate } from "../plugins/authenticate.js";
 
 export async function authRoutes(app: FastifyInstance) {
   app.post("/auth/register", async (request, reply) => {
@@ -68,4 +69,14 @@ export async function authRoutes(app: FastifyInstance) {
     token,
   });
 });
+
+  app.get(
+  "/auth/me",
+  { preHandler: authenticate },
+  async (request, reply) => {
+    return reply.code(200).send({
+      user: request.user,
+    });
+  }
+  );
 }
