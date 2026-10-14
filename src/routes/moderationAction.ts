@@ -1,77 +1,118 @@
+
 import type { FastifyInstance } from "fastify";
 import {
   createModerationAction,
   getModerationActionById,
   deleteModerationAction,
 } from "../data/moderationAction.js";
+import { getReportById } from "../data/report.js";
+import { authenticate } from "../plugins/authenticate.js";
+import { requireModerator } from "../plugins/requireModerator.js";
 
 export async function moderationActionRoutes(
   app: FastifyInstance
 ) {
-  // Create moderation action
-  app.post("/moderation-actions", async (request, reply) => {
-    const { reportId, moderatorId, action } = request.body as {
+  // Create moderation action — moderators only
+  app.post<{
+    Body: {
       reportId: number;
-      moderatorId: number;
       action: string;
     };
+  }>(
+    "/moderation-actions",
+    { preHandler: [authenticate, requireModerator] },
+    async (request, reply) => {
+      const { reportId, action } = request.body;
 
-    const moderationAction = await createModerationAction(
-      reportId,
-      moderatorId,
-      action
-    );
+      if (
+        !Number.isSafeInteger(reportId) ||
+        reportId <= 0 ||
+        typeof action !== "string" ||
+        !action.trim()
+      ) {
+        return reply.code(400).send({
+          error: "Invalid report ID or action",
+        });
+      }
 
-    return reply.code(201).send(moderationAction);
-  });
+      const report = await getReportById(reportId);
 
-  // Get moderation action
-  app.get("/moderation-actions/:id", async (request, reply) => {
-    const { id } = request.params as { id: string };
+      if (!report) {
+        return reply.code(404).send({
+          error: "Report not found",
+        });
+      }
 
-    const actionId = Number(id);
+      const { userId } = request.user as {
+        userId: number;
+        username: string;
+      };
 
-    if (!Number.isInteger(actionId)) {
-      return reply.code(400).send({
-        error: "Invalid moderation action ID",
-      });
+      const moderationAction = await createModerationAction(
+        reportId,
+        userId,
+        action.trim()
+      );
+
+      return reply.code(201).send(moderationAction);
     }
+  );
 
-    const moderationAction =
-      await getModerationActionById(actionId);
+  // Get moderation action — moderators only
+  app.get<{
+    Params: { id: string };
+  }>(
+    "/moderation-actions/:id",
+    { preHandler: [authenticate, requireModerator] },
+    async (request, reply) => {
+      const actionId = Number(request.params.id);
 
-    if (!moderationAction) {
-      return reply.code(404).send({
-        error: "Moderation action not found",
-      });
+      if (!Number.isSafeInteger(actionId) || actionId <= 0) {
+        return reply.code(400).send({
+          error: "Invalid moderation action ID",
+        });
+      }
+
+      const moderationAction =
+        await getModerationActionById(actionId);
+
+      if (!moderationAction) {
+        return reply.code(404).send({
+          error: "Moderation action not found",
+        });
+      }
+
+      return reply.code(200).send(moderationAction);
     }
+  );
 
-    return reply.code(200).send(moderationAction);
-  });
+  // Delete moderation action — moderators only
+  app.delete<{
+    Params: { id: string };
+  }>(
+    "/moderation-actions/:id",
+    { preHandler: [authenticate, requireModerator] },
+    async (request, reply) => {
+      const actionId = Number(request.params.id);
 
-  // Delete moderation action
-  app.delete("/moderation-actions/:id", async (request, reply) => {
-    const { id } = request.params as { id: string };
+      if (!Number.isSafeInteger(actionId) || actionId <= 0) {
+        return reply.code(400).send({
+          error: "Invalid moderation action ID",
+        });
+      }
 
-    const actionId = Number(id);
+      const existing =
+        await getModerationActionById(actionId);
 
-    if (!Number.isInteger(actionId)) {
-      return reply.code(400).send({
-        error: "Invalid moderation action ID",
-      });
+      if (!existing) {
+        return reply.code(404).send({
+          error: "Moderation action not found",
+        });
+      }
+
+      await deleteModerationAction(actionId);
+
+      return reply.code(204).send();
     }
-
-    const existing =
-      await getModerationActionById(actionId);
-
-    if (!existing) {
-      return reply.code(404).send({
-        error: "Moderation action not found",
-      });
-    }
-
-    await deleteModerationAction(actionId);
-
-    return reply.code(204).send();
-  });
+  );
 }

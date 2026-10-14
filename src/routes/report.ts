@@ -1,125 +1,183 @@
+
 import type { FastifyInstance } from "fastify";
 import {
-    createReport,
-    getReportById,
-    updateReport,
-    deleteReport,
+  createReport,
+  getReportById,
+  updateReport,
+  deleteReport,
 } from "../data/report.js";
+import { createModerationAction } from "../data/moderationAction.js";
 import { authenticate } from "../plugins/authenticate.js";
+import { requireModerator } from "../plugins/requireModerator.js";
 
 export async function reportRoutes(app: FastifyInstance) {
+  // Create report
+  app.post<{
+    Body: { postId: number; reason: string };
+  }>("/reports", {
+    preHandler: authenticate,
+  }, async (request, reply) => {
+    const { postId, reason } = request.body;
+    const { userId } = request.user as {
+      userId: number;
+      username: string;
+    };
 
-    // CREATE REPORT
-    app.post<{
-        Body: {
-            postId: number;
-            reason: string;
-        };
-    }>("/reports", {
-        preHandler: authenticate
-    }, async (request, reply) => {
+    if (
+      !Number.isSafeInteger(postId) ||
+      postId <= 0 ||
+      typeof reason !== "string" ||
+      !reason.trim()
+    ) {
+      return reply.code(400).send({
+        error: "Invalid post ID or report reason",
+      });
+    }
 
-        const { postId, reason } = request.body;
-        const { userId } = request.user as {
-            userId: number;
-            username: string;
-        };
+    const report = await createReport(
+      postId,
+      userId,
+      reason.trim(),
+      "pending"
+    );
 
-        const report = await createReport(
-            postId,
-            userId,
-            reason,
-            "pending"
-        );
+    return reply.code(201).send(report);
+  });
 
-        return reply.code(201).send(report);
-    });
+  // Read own report
+  app.get<{
+    Params: { id: string };
+  }>("/reports/:id", {
+    preHandler: authenticate,
+  }, async (request, reply) => {
+    const id = Number(request.params.id);
+    const { userId } = request.user as {
+      userId: number;
+      username: string;
+    };
 
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return reply.code(400).send({
+        error: "Invalid report ID",
+      });
+    }
 
-    // READ OWN REPORT
-    app.get<{
-        Params: { id: string };
-    }>("/reports/:id", {
-        preHandler: authenticate
-    }, async (request, reply) => {
+    const report = await getReportById(id);
 
-        const id = Number(request.params.id);
-        const { userId } = request.user as {
-            userId: number;
-            username: string;
-        };
+    if (!report) {
+      return reply.code(404).send({
+        error: "Report not found",
+      });
+    }
 
-        if (!Number.isSafeInteger(id) || id <= 0) {
-            return reply.code(400).send({
-                error: "Invalid report ID"
-            });
-        }
+    if (report.userId !== userId) {
+      return reply.code(403).send({
+        error: "Forbidden",
+      });
+    }
 
-        const report = await getReportById(id);
+    return reply.code(200).send(report);
+  });
 
-        if (!report) {
-            return reply.code(404).send({
-                error: "Report not found"
-            });
-        }
+  // Update report status — moderators only
+  app.patch<{
+    Params: { id: string };
+    Body: { status: string };
+  }>("/reports/:id", {
+    preHandler: [authenticate, requireModerator],
+  }, async (request, reply) => {
+    const reportId = Number(request.params.id);
+    const { status } = request.body;
 
-        if (report.userId !== userId) {
-            return reply.code(403).send({
-                error: "Forbidden"
-            });
-        }
+    if (!Number.isSafeInteger(reportId) || reportId <= 0) {
+      return reply.code(400).send({
+        error: "Invalid report ID",
+      });
+    }
 
-        return reply.code(200).send(report);
-    });
+    const allowedStatuses = ["pending", "reviewed", "resolved"];
 
+    if (!allowedStatuses.includes(status)) {
+      return reply.code(400).send({
+        error: "Invalid report status",
+        allowedStatuses,
+      });
+    }
 
-    // UPDATE REPORT STATUS — temporarily unavailable
-    app.patch<{
-        Params: { id: string };
-        Body: { status: string };
-    }>("/reports/:id", async (_request, reply) => {
-        return reply.code(403).send({
-            error: "Forbidden",
-            message: "Report status updates require moderator permissions"
-        });
-    });
+    const report = await getReportById(reportId);
 
+    if (!report) {
+      return reply.code(404).send({
+        error: "Report not found",
+      });
+    }
 
-    // DELETE OWN REPORT
-    app.delete<{
-        Params: { id: string };
-    }>("/reports/:id", {
-        preHandler: authenticate
-    }, async (request, reply) => {
+    const transitions: Record<string, string[]> = {
+      pending: ["reviewed", "resolved"],
+      reviewed: ["resolved"],
+      resolved: [],
+    };
 
-        const id = Number(request.params.id);
-        const { userId } = request.user as {
-            userId: number;
-            username: string;
-        };
+    if (!transitions[report.status]?.includes(status)) {
+      return reply.code(409).send({
+        error: "Invalid report status transition",
+        currentStatus: report.status,
+        requestedStatus: status,
+      });
+    }
 
-        if (!Number.isSafeInteger(id) || id <= 0) {
-            return reply.code(400).send({
-                error: "Invalid report ID"
-            });
-        }
+    const { userId } = request.user as {
+      userId: number;
+      username: string;
+    };
 
-        const existing = await getReportById(id);
+    await updateReport(reportId, status);
 
-        if (!existing) {
-            return reply.code(404).send({
-                error: "Report not found"
-            });
-        }
+    await createModerationAction(
+      reportId,
+      userId,
+      `Status changed from ${report.status} to ${status}`
+    );
 
-        if (existing.userId !== userId) {
-            return reply.code(403).send({
-                error: "Forbidden"
-            });
-        }
+    const updatedReport = await getReportById(reportId);
 
-        await deleteReport(id, userId);
+    return reply.code(200).send(updatedReport);
+  });
 
-        return reply.code(204).send();
-    });
+  // Delete own report
+  app.delete<{
+    Params: { id: string };
+  }>("/reports/:id", {
+    preHandler: authenticate,
+  }, async (request, reply) => {
+    const id = Number(request.params.id);
+    const { userId } = request.user as {
+      userId: number;
+      username: string;
+    };
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return reply.code(400).send({
+        error: "Invalid report ID",
+      });
+    }
+
+    const existing = await getReportById(id);
+
+    if (!existing) {
+      return reply.code(404).send({
+        error: "Report not found",
+      });
+    }
+
+    if (existing.userId !== userId) {
+      return reply.code(403).send({
+        error: "Forbidden",
+      });
+    }
+
+    await deleteReport(id, userId);
+
+    return reply.code(204).send();
+  });
 }
