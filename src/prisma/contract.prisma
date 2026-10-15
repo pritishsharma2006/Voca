@@ -12,6 +12,7 @@ model User {
   comments       Comment[]
   bookmarks      Bookmark[]
   reshares       Reshare[]
+  audios         Audio[]
 
   followers      Follow[] @relation("Following")
   following      Follow[] @relation("Follower")
@@ -46,11 +47,13 @@ model Post {
 }
 
 model Audio {
-  id          Int      @id @default(autoincrement())
-  audioRef    String
-  length      Int
+  id       Int    @id @default(autoincrement())
+  audioRef String
+  length   Int
+  userId   Int
 
-  post        Post?
+  user User @relation(fields: [userId], references: [id])
+  post Post?
 }
 
 model Comment {

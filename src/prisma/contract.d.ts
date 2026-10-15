@@ -33,7 +33,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'4ae424b71d69fb959820f1fe9ce6b923263a62efa7278a4f1a290ff20f4a95d1'>;
+  StorageHashBase<'8ab7f8447f67920454d209f7e617decd590c2bf7f4549adbe2aca666fe89259c'>;
 export type ExecutionHash =
   ExecutionHashBase<'d136d4f05e2e3d8f426c4d8f934b62a391c5734814ae570db0aeb3d8a367cdc0'>;
 export type ProfileHash =
@@ -245,6 +245,7 @@ export type FieldOutputTypes = {
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly audioRef: CodecTypes['pg/text@1']['output'];
       readonly length: CodecTypes['pg/int4@1']['output'];
+      readonly userId: CodecTypes['pg/int4@1']['output'];
     };
     readonly Bookmark: {
       readonly id: CodecTypes['pg/int4@1']['output'];
@@ -339,6 +340,7 @@ export type FieldInputTypes = {
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly audioRef: CodecTypes['pg/text@1']['input'];
       readonly length: CodecTypes['pg/int4@1']['input'];
+      readonly userId: CodecTypes['pg/int4@1']['input'];
     };
     readonly Bookmark: {
       readonly id: CodecTypes['pg/int4@1']['input'];
@@ -433,6 +435,7 @@ export type StorageColumnTypes = {
       readonly audioRef: CodecTypes['pg/text@1']['output'];
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly length: CodecTypes['pg/int4@1']['output'];
+      readonly userId: CodecTypes['pg/int4@1']['output'];
     };
     readonly bookmark: {
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -527,6 +530,7 @@ export type StorageColumnInputTypes = {
       readonly audioRef: CodecTypes['pg/text@1']['input'];
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly length: CodecTypes['pg/int4@1']['input'];
+      readonly userId: CodecTypes['pg/int4@1']['input'];
     };
     readonly bookmark: {
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
@@ -654,11 +658,36 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
                 };
+                readonly userId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
-              indexes: readonly [];
-              foreignKeys: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'audio_userId_idx_a489d58a';
+                  readonly prefix: 'audio_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'audio';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'user';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly bookmark: {
               columns: {
@@ -1517,6 +1546,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
             };
             readonly relations: {
               readonly post: {
@@ -1527,6 +1560,14 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['audioId'];
                 };
               };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'audio';
@@ -1535,6 +1576,7 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly audioRef: { readonly column: 'audioRef' };
                 readonly length: { readonly column: 'length' };
+                readonly userId: { readonly column: 'userId' };
               };
             };
           };
@@ -2277,6 +2319,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly audios: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Audio';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly bookmarks: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
