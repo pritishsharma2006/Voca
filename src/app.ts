@@ -1,4 +1,8 @@
+
 import Fastify from "fastify";
+import multipart from "@fastify/multipart";
+
+import authPlugin from "./plugins/auth.js";
 import { userRoutes } from "./routes/user.js";
 import { postRoutes } from "./routes/post.js";
 import { audioRoutes } from "./routes/audio.js";
@@ -12,35 +16,41 @@ import { tagRoutes } from "./routes/tag.js";
 import { postTagRoutes } from "./routes/postTag.js";
 import { reportRoutes } from "./routes/report.js";
 import { moderationActionRoutes } from "./routes/moderationAction.js";
-import authPlugin from "./plugins/auth.js";
 import { authRoutes } from "./routes/auth.js";
 
 export function buildApp() {
-    const app = Fastify({
-        logger: true,
-    });
+  const app = Fastify({
+    logger: true,
+  });
 
-    app.get("/health", async () => {
-        return {
-            status: "ok",
-        };
-    });
+  // Register plugins before routes that depend on them.
+  app.register(authPlugin);
 
-    app.register(userRoutes);
-    app.register(postRoutes);
-    app.register(audioRoutes);
-    app.register(commentRoutes);
-    app.register(bookmarkRoutes);
-    app.register(followRoutes);
-    app.register(reshareRoutes);
-    app.register(categoryRoutes);
-    app.register(postCategoryRoutes);
-    app.register(tagRoutes);
-    app.register(postTagRoutes);
-    app.register(reportRoutes);
-    app.register(moderationActionRoutes);
-    app.register(authPlugin);
-    app.register(authRoutes);
+  app.register(multipart, {
+    limits: {
+      files: 1,
+      fileSize: 20 * 1024 * 1024, // 20 MB
+    },
+  });
 
-    return app;
+  app.get("/health", async () => ({
+    status: "ok",
+  }));
+
+  app.register(userRoutes);
+  app.register(postRoutes);
+  app.register(audioRoutes);
+  app.register(commentRoutes);
+  app.register(bookmarkRoutes);
+  app.register(followRoutes);
+  app.register(reshareRoutes);
+  app.register(categoryRoutes);
+  app.register(postCategoryRoutes);
+  app.register(tagRoutes);
+  app.register(postTagRoutes);
+  app.register(reportRoutes);
+  app.register(moderationActionRoutes);
+  app.register(authRoutes);
+
+  return app;
 }

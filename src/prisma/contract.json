@@ -70,6 +70,13 @@
                   "kind": "scalar"
                 }
               },
+              "cloudinaryPublicId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "id": {
                 "nullable": false,
                 "type": {
@@ -128,6 +135,9 @@
               "fields": {
                 "audioRef": {
                   "column": "audioRef"
+                },
+                "cloudinaryPublicId": {
+                  "column": "cloudinaryPublicId"
                 },
                 "id": {
                   "column": "id"
@@ -1453,6 +1463,11 @@
                   "nativeType": "text",
                   "nullable": false
                 },
+                "cloudinaryPublicId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
                 "id": {
                   "codecId": "pg/int4@1",
                   "default": {
@@ -2561,7 +2576,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8ab7f8447f67920454d209f7e617decd590c2bf7f4549adbe2aca666fe89259c"
+    "storageHash": "07e76c244a0632f7638f1e6813ed6805d583a3be797880398457770aa8389a20"
   },
   "execution": {
     "executionHash": "d136d4f05e2e3d8f426c4d8f934b62a391c5734814ae570db0aeb3d8a367cdc0",

@@ -1,3 +1,4 @@
+
 import { db } from './db';
 
 
@@ -57,7 +58,7 @@ import  {createUser,getUserById,getUserByEmail, updateUser, deleteUser}  from '.
 
 // ***** sort and paginate *****
 
-// const user = await db.orm.public.User
+// const users = await db.orm.public.User
 //                 .select("id","username","email","verifiedStatus")
 //                 .orderBy((p)=>p.id.desc())
 //                 .limit(3)
@@ -99,11 +100,14 @@ import  {createUser,getUserById,getUserByEmail, updateUser, deleteUser}  from '.
 // Audio creation
 
 const audio = await db.orm.public.Audio
-                .create({
-                  audioRef: "test-audio-10",
-                  length: 140
-                })
-console.log(audio)
+  .create({
+    audioRef: "test-audio-10",
+    cloudinaryPublicId: "test-audio-10",
+    length: 140,
+    userId: 16
+  });
+
+console.log(audio);
 
 // const audio = await db.orm.public.Audio.all();
 

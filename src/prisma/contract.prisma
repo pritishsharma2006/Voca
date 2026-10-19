@@ -47,10 +47,11 @@ model Post {
 }
 
 model Audio {
-  id       Int    @id @default(autoincrement())
-  audioRef String
-  length   Int
-  userId   Int
+  id                 Int    @id @default(autoincrement())
+  audioRef           String
+  cloudinaryPublicId String
+  length             Int
+  userId             Int
 
   user User @relation(fields: [userId], references: [id])
   post Post?

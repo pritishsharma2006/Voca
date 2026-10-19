@@ -33,7 +33,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'8ab7f8447f67920454d209f7e617decd590c2bf7f4549adbe2aca666fe89259c'>;
+  StorageHashBase<'07e76c244a0632f7638f1e6813ed6805d583a3be797880398457770aa8389a20'>;
 export type ExecutionHash =
   ExecutionHashBase<'d136d4f05e2e3d8f426c4d8f934b62a391c5734814ae570db0aeb3d8a367cdc0'>;
 export type ProfileHash =
@@ -244,6 +244,7 @@ export type FieldOutputTypes = {
     readonly Audio: {
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly audioRef: CodecTypes['pg/text@1']['output'];
+      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['output'];
       readonly length: CodecTypes['pg/int4@1']['output'];
       readonly userId: CodecTypes['pg/int4@1']['output'];
     };
@@ -339,6 +340,7 @@ export type FieldInputTypes = {
     readonly Audio: {
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly audioRef: CodecTypes['pg/text@1']['input'];
+      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['input'];
       readonly length: CodecTypes['pg/int4@1']['input'];
       readonly userId: CodecTypes['pg/int4@1']['input'];
     };
@@ -433,6 +435,7 @@ export type StorageColumnTypes = {
   readonly public: {
     readonly audio: {
       readonly audioRef: CodecTypes['pg/text@1']['output'];
+      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['output'];
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly length: CodecTypes['pg/int4@1']['output'];
       readonly userId: CodecTypes['pg/int4@1']['output'];
@@ -528,6 +531,7 @@ export type StorageColumnInputTypes = {
   readonly public: {
     readonly audio: {
       readonly audioRef: CodecTypes['pg/text@1']['input'];
+      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['input'];
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly length: CodecTypes['pg/int4@1']['input'];
       readonly userId: CodecTypes['pg/int4@1']['input'];
@@ -649,6 +653,11 @@ type ContractBase = Omit<
                   };
                 };
                 readonly audioRef: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                };
+                readonly cloudinaryPublicId: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
@@ -1542,6 +1551,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly cloudinaryPublicId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly length: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -1575,6 +1588,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly id: { readonly column: 'id' };
                 readonly audioRef: { readonly column: 'audioRef' };
+                readonly cloudinaryPublicId: { readonly column: 'cloudinaryPublicId' };
                 readonly length: { readonly column: 'length' };
                 readonly userId: { readonly column: 'userId' };
               };
