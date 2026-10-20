@@ -228,7 +228,13 @@ export async function postRoutes(app: FastifyInstance) {
         });
       }
 
-      await deletePost(id, userId);
+      const deleted = await deletePost(id, userId);
+
+      if (!deleted) {
+        return reply.code(404).send({
+          error: "Post Not Found",
+        });
+      }
 
       return reply.code(204).send();
     }

@@ -91,7 +91,36 @@ export async function deletePost(
     id: number,
     userId: number
 ) {
-    return await db.orm.public.Post
-        .where({ id, userId })
-        .delete();
+    return await db.transaction(async (tx) => {
+        const post = await tx.orm.public.Post
+            .select("id")
+            .where({ id, userId })
+            .first();
+
+        if (!post) {
+            return false;
+        }
+
+        const reports = await tx.orm.public.Report
+            .select("id")
+            .where({ postId: id })
+            .all();
+        const reportIds = reports.map((report) => report.id);
+
+        if (reportIds.length > 0) {
+            await tx.orm.public.ModerationAction
+                .where((action) => action.reportId.in(reportIds))
+                .delete();
+        }
+
+        await tx.orm.public.Comment.where({ postId: id }).delete();
+        await tx.orm.public.Bookmark.where({ postId: id }).delete();
+        await tx.orm.public.Reshare.where({ postId: id }).delete();
+        await tx.orm.public.PostCategory.where({ postId: id }).delete();
+        await tx.orm.public.PostTag.where({ postId: id }).delete();
+        await tx.orm.public.Report.where({ postId: id }).delete();
+        await tx.orm.public.Post.where({ id, userId }).delete();
+
+        return true;
+    });
 }
