@@ -1,6 +1,7 @@
 // src/data/post.ts
 
 import { db } from "../prisma/db.js";
+import { getAudioById } from "./audio.js";
 
 export async function createPost(
     userId: number,
@@ -8,6 +9,16 @@ export async function createPost(
     status: string,
     visibility: string
 ) {
+    const audio = await getAudioById(audioId);
+
+    if (!audio) {
+        throw new Error("AUDIO_NOT_FOUND");
+    }
+
+    if (audio.userId !== userId) {
+        throw new Error("AUDIO_FORBIDDEN");
+    }
+
     return await db.orm.public.Post.create({
         userId,
         audioId,
@@ -25,6 +36,17 @@ export async function getPostById(id: number) {
             "status",
             "visibility"
         )
+        .where({
+            id,
+            status: "published",
+            visibility: "public"
+        })
+        .first();
+}
+
+export async function getPostByIdForOwnershipCheck(id: number) {
+    return await db.orm.public.Post
+        .select("id", "userId")
         .where({ id })
         .first();
 }
@@ -38,6 +60,10 @@ export async function getPosts(limit: number, offset: number) {
             "status",
             "visibility"
         )
+        .where({
+            status: "published",
+            visibility: "public"
+        })
         .limit(limit + 1)
         .offset(offset)
         .orderBy((p) => p.createdAt.desc())
