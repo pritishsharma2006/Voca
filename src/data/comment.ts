@@ -5,6 +5,23 @@ export async function createComment(
     userId: number,
     postId: number
 ) {
+    const post = await db.orm.public.Post
+        .select("id", "status", "visibility", "isAnonymous")
+        .where({ id: postId })
+        .first();
+
+    if (!post) {
+        throw new Error("POST_NOT_FOUND");
+    }
+
+    if (post.status !== "published" || post.visibility !== "public") {
+        throw new Error("POST_NOT_AVAILABLE");
+    }
+
+    if (post.isAnonymous) {
+        throw new Error("COMMENTS_DISABLED");
+    }
+
     return await db.orm.public.Comment.create({
         content,
         userId,
@@ -14,12 +31,7 @@ export async function createComment(
 
 export async function getCommentById(id: number) {
     return await db.orm.public.Comment
-        .select(
-            "id",
-            "content",
-            "userId",
-            "postId"
-        )
+        .select("id", "content", "userId", "postId")
         .where({ id })
         .first();
 }

@@ -1,9 +1,11 @@
+
 import type { FastifyInstance } from "fastify";
 import { Readable } from "node:stream";
 import cloudinary from "../config/cloudinary.js";
 import {
   createAudio,
   getAudioById,
+  getPublicAudioById,
   deleteAudio,
 } from "../data/audio.js";
 import { authenticate } from "../plugins/authenticate.js";
@@ -154,7 +156,7 @@ export async function audioRoutes(app: FastifyInstance) {
     }
   );
 
-  // READ — retrieve audio metadata
+  // READ — retrieve only public-safe audio metadata for public posts
   app.get<{ Params: { id: string } }>(
     "/audio/:id",
     async (request, reply) => {
@@ -164,7 +166,7 @@ export async function audioRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: "Bad Request" });
       }
 
-      const audio = await getAudioById(id);
+      const audio = await getPublicAudioById(id);
 
       if (!audio) {
         return reply.code(404).send({ error: "Audio Not Found" });

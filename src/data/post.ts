@@ -1,4 +1,3 @@
-// src/data/post.ts
 
 import { db } from "../prisma/db.js";
 import { getAudioById } from "./audio.js";
@@ -7,7 +6,8 @@ export async function createPost(
     userId: number,
     audioId: number,
     status: string,
-    visibility: string
+    visibility: string,
+    isAnonymous: boolean = false
 ) {
     const audio = await getAudioById(audioId);
 
@@ -23,7 +23,8 @@ export async function createPost(
         userId,
         audioId,
         status,
-        visibility
+        visibility,
+        isAnonymous
     });
 }
 
@@ -34,7 +35,8 @@ export async function getPostById(id: number) {
             "userId",
             "audioId",
             "status",
-            "visibility"
+            "visibility",
+            "isAnonymous"
         )
         .where({
             id,
@@ -58,7 +60,8 @@ export async function getPosts(limit: number, offset: number) {
             "userId",
             "audioId",
             "status",
-            "visibility"
+            "visibility",
+            "isAnonymous"
         )
         .where({
             status: "published",
@@ -105,6 +108,7 @@ export async function deletePost(
             .select("id")
             .where({ postId: id })
             .all();
+
         const reportIds = reports.map((report) => report.id);
 
         if (reportIds.length > 0) {
@@ -123,4 +127,19 @@ export async function deletePost(
 
         return true;
     });
+}
+
+export async function getPostIdentity(id: number) {
+    return await db.orm.public.Post
+        .select("id", "userId")
+        .where({ id })
+        .first();
+}
+
+
+export async function getPublicPostAuthor(userId: number) {
+    return await db.orm.public.User
+        .select("id", "username")
+        .where({ id: userId })
+        .first();
 }

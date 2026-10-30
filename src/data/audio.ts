@@ -22,6 +22,26 @@ export async function getAudioById(id: number) {
     .first();
 }
 
+export async function getPublicAudioById(id: number) {
+  const post = await db.orm.public.Post
+    .select("id")
+    .where({
+      audioId: id,
+      status: "published",
+      visibility: "public",
+    })
+    .first();
+
+  if (!post) {
+    return null;
+  }
+
+  return await db.orm.public.Audio
+    .select("id", "audioRef", "length")
+    .where({ id })
+    .first();
+}
+
 export async function getAudioOwnerById(audioId: number) {
   return await db.orm.public.Audio
     .select("userId")

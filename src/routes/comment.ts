@@ -25,13 +25,39 @@ export async function commentRoutes(app: FastifyInstance) {
             username: string;
         };
 
-        const comment = await createComment(
-            content,
-            userId,
-            postId
-        );
+        try {
+            const comment = await createComment(
+                content,
+                userId,
+                postId
+            );
 
-        return reply.code(201).send(comment);
+            return reply.code(201).send(comment);
+
+        } catch (error) {
+            if (error instanceof Error) {
+
+                if (error.message === "POST_NOT_FOUND") {
+                    return reply.code(404).send({
+                        error: "Post Not Found"
+                    });
+                }
+
+                if (error.message === "POST_NOT_AVAILABLE") {
+                    return reply.code(404).send({
+                        error: "Post Not Available"
+                    });
+                }
+
+                if (error.message === "COMMENTS_DISABLED") {
+                    return reply.code(403).send({
+                        error: "Comments are disabled for anonymous posts"
+                    });
+                }
+            }
+
+            throw error;
+        }
     });
 
 

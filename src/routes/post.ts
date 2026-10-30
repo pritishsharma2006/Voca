@@ -4,115 +4,135 @@ import {
   createPost,
   getPostById,
   getPostByIdForOwnershipCheck,
+  getPostIdentity,
   getPosts,
+  getPublicPostAuthor,
   updatePost,
   deletePost,
 } from "../data/post.js";
 import { authenticate } from "../plugins/authenticate.js";
+import { requireModerator } from "../plugins/requireModerator.js";
 
 export async function postRoutes(app: FastifyInstance) {
-  // CREATE — authenticated user creates their own post
+  async function toPublicPost(post: any) {
+    const { userId, ...publicPost } = post;
+
+    if (post.isAnonymous) {
+      return publicPost;
+    }
+
+    const author = await getPublicPostAuthor(userId);
+
+    return {
+      ...publicPost,
+      author: author
+        ? { id: author.id, username: author.username }
+        : null,
+    };
+  }
+
+  // CREATE
   app.post<{
     Body: {
       audioId: number;
       status: string;
       visibility: string;
+      isAnonymous?: boolean;
     };
-  }>(
-    "/posts",
-    { preHandler: authenticate },
+  }>("/posts", { preHandler: authenticate }, async (request, reply) => {
+    const { audioId, status, visibility } = request.body;
+    const isAnonymous = request.body.isAnonymous ?? false;
+
+    const { userId } = request.user as {
+      userId: number;
+      username: string;
+    };
+
+    if (!Number.isSafeInteger(audioId) || audioId <= 0) {
+      return reply.code(400).send({
+        error: "Invalid audioId",
+        message: "audioId must be a positive integer",
+      });
+    }
+
+    if (!["published", "unpublished"].includes(status)) {
+      return reply.code(400).send({
+        error: "Invalid status",
+        message: "Status must be 'published' or 'unpublished'",
+      });
+    }
+
+    if (!["public", "private"].includes(visibility)) {
+      return reply.code(400).send({
+        error: "Invalid visibility",
+        message: "Visibility must be 'public' or 'private'",
+      });
+    }
+
+    if (typeof isAnonymous !== "boolean") {
+      return reply.code(400).send({
+        error: "Invalid isAnonymous",
+        message: "isAnonymous must be a boolean",
+      });
+    }
+
+    try {
+      const post = await createPost(
+        userId,
+        audioId,
+        status,
+        visibility,
+        isAnonymous
+      );
+
+      if (!post) {
+        return reply.code(500).send({ error: "Failed to create post" });
+      }
+
+      return reply.code(201).send(await toPublicPost(post));
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === "AUDIO_NOT_FOUND") {
+          return reply.code(404).send({ error: "Audio Not Found" });
+        }
+
+        if (error.message === "AUDIO_FORBIDDEN") {
+          return reply.code(403).send({
+            error: "Forbidden",
+            message: "You cannot create a post using another user's audio",
+          });
+        }
+      }
+
+      throw error;
+    }
+  });
+
+  // READ ONE
+  app.get<{ Params: { id: string } }>(
+    "/posts/:id",
     async (request, reply) => {
-      const { audioId, status, visibility } = request.body;
-      const { userId } = request.user as {
-        userId: number;
-        username: string;
-      };
-      if (!Number.isSafeInteger(audioId) || audioId <= 0) {
-            return reply.code(400).send({
-                error: "Invalid audioId",
-                message: "audioId must be a positive integer",
-            });
-        }
+      const id = Number(request.params.id);
 
-      if (!["published", "unpublished"].includes(status)) {
-        return reply.code(400).send({
-          error: "Invalid status",
-          message: "Status must be 'published' or 'unpublished'",
-        });
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        return reply.code(400).send({ error: "Bad Request" });
       }
 
-      if (!["public", "private"].includes(visibility)) {
-        return reply.code(400).send({
-          error: "Invalid visibility",
-          message: "Visibility must be 'public' or 'private'",
-        });
+      const post = await getPostById(id);
+
+      if (!post) {
+        return reply.code(404).send({ error: "Post Not Found" });
       }
 
-      try {
-        const post = await createPost(
-          userId,
-          audioId,
-          status,
-          visibility
-        );
-
-        return reply.code(201).send(post);
-      } catch (error) {
-        if (error instanceof Error) {
-          if (error.message === "AUDIO_NOT_FOUND") {
-            return reply.code(404).send({
-              error: "Audio Not Found",
-            });
-          }
-
-          if (error.message === "AUDIO_FORBIDDEN") {
-            return reply.code(403).send({
-              error: "Forbidden",
-              message:
-                "You cannot create a post using another user's audio",
-            });
-          }
-        }
-
-        throw error;
-      }
+      return reply.code(200).send(await toPublicPost(post));
     }
   );
 
-  // READ ONE — public
+  // READ MANY
   app.get<{
-    Params: {
-      id: string;
-    };
-  }>("/posts/:id", async (request, reply) => {
-    const id = Number(request.params.id);
-
-    if (!Number.isSafeInteger(id) || id <= 0) {
-      return reply.code(400).send({
-        error: "Bad Request",
-      });
-    }
-
-    const post = await getPostById(id);
-
-    if (!post) {
-      return reply.code(404).send({
-        error: "Post Not Found",
-      });
-    }
-
-    return reply.code(200).send(post);
-  });
-
-  // READ MANY + PAGINATION — public
-  app.get<{
-    Querystring: {
-      limit?: string;
-      offset?: string;
-    };
+    Querystring: { limit?: string; offset?: string };
   }>("/posts", async (request, reply) => {
     const { limit = "10", offset = "0" } = request.query;
-
     const limitNumber = Number(limit);
     const offsetNumber = Number(offset);
 
@@ -122,103 +142,111 @@ export async function postRoutes(app: FastifyInstance) {
       limitNumber <= 0 ||
       offsetNumber < 0
     ) {
-      return reply.code(400).send({
-        error: "Bad Request",
-      });
+      return reply.code(400).send({ error: "Bad Request" });
     }
 
     const finalLimit = Math.min(limitNumber, 10);
-    const posts = await getPosts(finalLimit, offsetNumber);
+    const result = await getPosts(finalLimit, offsetNumber);
+    const publicPosts = await Promise.all(
+      result.posts.map((post) => toPublicPost(post))
+    );
 
-    return reply.code(200).send(posts);
+    return reply.code(200).send({
+      ...result,
+      posts: publicPosts,
+    });
   });
 
-  // UPDATE — only the owner can update
-  app.patch<{
-    Params: {
-      id: string;
-    };
-    Body: {
-      status: string;
-    };
-  }>(
-    "/posts/:id",
-    { preHandler: authenticate },
+  // CREATOR IDENTITY — moderators only
+  app.get<{ Params: { id: string } }>(
+    "/posts/:id/identity",
+    { preHandler: [authenticate, requireModerator] },
     async (request, reply) => {
       const id = Number(request.params.id);
-      const { status } = request.body;
-      const { userId } = request.user as {
-        userId: number;
-        username: string;
-      };
-
-      if (!["published", "unpublished"].includes(status)) {
-        return reply.code(400).send({
-            error: "Invalid status",
-            message: "Status must be 'published' or 'unpublished'",
-        });
-      }
 
       if (!Number.isSafeInteger(id) || id <= 0) {
-        return reply.code(400).send({
-          error: "Bad Request",
-        });
+        return reply.code(400).send({ error: "Bad Request" });
       }
 
-      const existingPost = await getPostByIdForOwnershipCheck(id);
-
-      if (!existingPost) {
-        return reply.code(404).send({
-          error: "Post Not Found",
-        });
-      }
-
-      if (existingPost.userId !== userId) {
-        return reply.code(403).send({
-          error: "Forbidden",
-          message: "You cannot modify another user's post",
-        });
-      }
-
-      const post = await updatePost(id, userId, status);
+      const post = await getPostIdentity(id);
 
       if (!post) {
-        return reply.code(404).send({
-          error: "Post Not Found",
-        });
+        return reply.code(404).send({ error: "Post Not Found" });
       }
 
-      return reply.code(200).send(post);
+      return reply.code(200).send({
+        postId: post.id,
+        userId: post.userId,
+      });
     }
   );
 
-  // DELETE — only the owner can delete
-  app.delete<{
-    Params: {
-      id: string;
+  // UPDATE — owner only
+  app.patch<{
+    Params: { id: string };
+    Body: { status: string };
+  }>("/posts/:id", { preHandler: authenticate }, async (request, reply) => {
+    const id = Number(request.params.id);
+    const { status } = request.body;
+
+    const { userId } = request.user as {
+      userId: number;
+      username: string;
     };
-  }>(
+
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return reply.code(400).send({ error: "Bad Request" });
+    }
+
+    if (!["published", "unpublished"].includes(status)) {
+      return reply.code(400).send({
+        error: "Invalid status",
+        message: "Status must be 'published' or 'unpublished'",
+      });
+    }
+
+    const existingPost = await getPostByIdForOwnershipCheck(id);
+
+    if (!existingPost) {
+      return reply.code(404).send({ error: "Post Not Found" });
+    }
+
+    if (existingPost.userId !== userId) {
+      return reply.code(403).send({
+        error: "Forbidden",
+        message: "You cannot modify another user's post",
+      });
+    }
+
+    const post = await updatePost(id, userId, status);
+
+    if (!post) {
+      return reply.code(404).send({ error: "Post Not Found" });
+    }
+
+    return reply.code(200).send(await toPublicPost(post));
+  });
+
+  // DELETE — owner only
+  app.delete<{ Params: { id: string } }>(
     "/posts/:id",
     { preHandler: authenticate },
     async (request, reply) => {
       const id = Number(request.params.id);
+
       const { userId } = request.user as {
         userId: number;
         username: string;
       };
 
       if (!Number.isSafeInteger(id) || id <= 0) {
-        return reply.code(400).send({
-          error: "Bad Request",
-        });
+        return reply.code(400).send({ error: "Bad Request" });
       }
 
       const existingPost = await getPostByIdForOwnershipCheck(id);
 
       if (!existingPost) {
-        return reply.code(404).send({
-          error: "Post Not Found",
-        });
+        return reply.code(404).send({ error: "Post Not Found" });
       }
 
       if (existingPost.userId !== userId) {
@@ -231,9 +259,7 @@ export async function postRoutes(app: FastifyInstance) {
       const deleted = await deletePost(id, userId);
 
       if (!deleted) {
-        return reply.code(404).send({
-          error: "Post Not Found",
-        });
+        return reply.code(404).send({ error: "Post Not Found" });
       }
 
       return reply.code(204).send();
