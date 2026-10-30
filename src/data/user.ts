@@ -14,7 +14,7 @@ export async function createUser(
 
 export async function getUserById(id: number) {
     return await db.orm.public.User
-        .select("id", "username", "email")
+        .select("id", "username")
         .where({ id })
         .first();
 }
@@ -30,9 +30,11 @@ export async function updateUser(
     id: number,
     username: string
 ) {
-    return await db.orm.public.User
+    await db.orm.public.User
         .where({ id })
         .update({ username });
+
+    return await getUserById(id);
 }
 
 export async function deleteUser(id: number) {

@@ -1,3 +1,4 @@
+
 import type { FastifyInstance } from "fastify";
 import {
     createBookmark,
@@ -23,12 +24,37 @@ export async function bookmarkRoutes(app: FastifyInstance) {
             username: string;
         };
 
-        const bookmark = await createBookmark(
-            userId,
-            postId
-        );
+        if (!Number.isSafeInteger(postId) || postId <= 0) {
+            return reply.code(400).send({
+                error: "Bad Request",
+                message: "Invalid postId"
+            });
+        }
 
-        return reply.code(201).send(bookmark);
+        try {
+            const bookmark = await createBookmark(
+                userId,
+                postId
+            );
+
+            return reply.code(201).send(bookmark);
+        } catch (error) {
+            if (error instanceof Error) {
+                if (error.message === "POST_NOT_FOUND") {
+                    return reply.code(404).send({
+                        error: "Post Not Found"
+                    });
+                }
+
+                if (error.message === "POST_NOT_AVAILABLE") {
+                    return reply.code(404).send({
+                        error: "Post Not Available"
+                    });
+                }
+            }
+
+            throw error;
+        }
     });
 
 

@@ -1,3 +1,4 @@
+
 import type { FastifyInstance } from "fastify";
 import {
     createReshare,
@@ -23,9 +24,34 @@ export async function reshareRoutes(app: FastifyInstance) {
             username: string;
         };
 
-        const reshare = await createReshare(userId, postId);
+        if (!Number.isSafeInteger(postId) || postId <= 0) {
+            return reply.code(400).send({
+                error: "Bad Request",
+                message: "Invalid postId",
+            });
+        }
 
-        return reply.code(201).send(reshare);
+        try {
+            const reshare = await createReshare(userId, postId);
+
+            return reply.code(201).send(reshare);
+        } catch (error) {
+            if (error instanceof Error) {
+                if (error.message === "POST_NOT_FOUND") {
+                    return reply.code(404).send({
+                        error: "Post Not Found",
+                    });
+                }
+
+                if (error.message === "POST_NOT_AVAILABLE") {
+                    return reply.code(404).send({
+                        error: "Post Not Available",
+                    });
+                }
+            }
+
+            throw error;
+        }
     });
 
 
