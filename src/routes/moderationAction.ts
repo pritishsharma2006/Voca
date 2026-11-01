@@ -28,7 +28,8 @@ export async function moderationActionRoutes(
         !Number.isSafeInteger(reportId) ||
         reportId <= 0 ||
         typeof action !== "string" ||
-        !action.trim()
+          !action.trim() || 
+          action.trim().length > 500
       ) {
         return reply.code(400).send({
           error: "Invalid report ID or action",

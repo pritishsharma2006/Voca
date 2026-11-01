@@ -11,6 +11,7 @@ import { authenticate } from "../plugins/authenticate.js";
 import { requireModerator } from "../plugins/requireModerator.js";
 
 export async function reportRoutes(app: FastifyInstance) {
+  
   // Create report
   app.post<{
     Body: { postId: number; reason: string };
@@ -34,15 +35,34 @@ export async function reportRoutes(app: FastifyInstance) {
       });
     }
 
-    const report = await createReport(
-      postId,
-      userId,
-      reason.trim(),
-      "pending"
-    );
+    try {
+      const report = await createReport(
+        postId,
+        userId,
+        reason.trim(),
+        "pending"
+      );
 
-    return reply.code(201).send(report);
+      return reply.code(201).send(report);
+    } catch (error) {
+      if (error instanceof Error) {
+        if (error.message === "POST_NOT_FOUND") {
+          return reply.code(404).send({
+            error: "Post Not Found",
+          });
+        }
+
+        if (error.message === "POST_NOT_AVAILABLE") {
+          return reply.code(404).send({
+            error: "Post Not Available",
+          });
+        }
+      }
+
+      throw error;
+    }
   });
+
 
   // Read own report
   app.get<{

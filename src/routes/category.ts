@@ -5,26 +5,33 @@ import {
   updateCategory,
   deleteCategory,
 } from "../data/category.js";
+import { authenticate } from "../plugins/authenticate.js";
+import { requireModerator } from "../plugins/requireModerator.js";
 
 export async function categoryRoutes(app: FastifyInstance) {
-  // Create category
-  app.post("/categories", async (request, reply) => {
-    const { name } = request.body as {
-      name: string;
-    };
+  // Create category — moderators only
+  app.post("/categories", {
+    preHandler: [authenticate, requireModerator],
+  }, async (request, reply) => {
+    const { name } = request.body as { name: string };
 
-    const category = await createCategory(name);
+    if (typeof name !== "string" || !name.trim()) {
+      return reply.code(400).send({
+        error: "Invalid category name",
+      });
+    }
+
+    const category = await createCategory(name.trim());
 
     return reply.code(201).send(category);
   });
 
-  // Get category
+  // Get category — public
   app.get("/categories/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
-
     const categoryId = Number(id);
 
-    if (!Number.isInteger(categoryId)) {
+    if (!Number.isSafeInteger(categoryId) || categoryId <= 0) {
       return reply.code(400).send({
         error: "Invalid category ID",
       });
@@ -41,23 +48,27 @@ export async function categoryRoutes(app: FastifyInstance) {
     return reply.code(200).send(category);
   });
 
-  // Update category
-  app.patch("/categories/:id", async (request, reply) => {
+  // Update category — moderators only
+  app.patch("/categories/:id", {
+    preHandler: [authenticate, requireModerator],
+  }, async (request, reply) => {
     const { id } = request.params as { id: string };
-
     const categoryId = Number(id);
+    const { name } = request.body as { name: string };
 
-    if (!Number.isInteger(categoryId)) {
+    if (!Number.isSafeInteger(categoryId) || categoryId <= 0) {
       return reply.code(400).send({
         error: "Invalid category ID",
       });
     }
 
-    const { name } = request.body as {
-      name: string;
-    };
+    if (typeof name !== "string" || !name.trim()) {
+      return reply.code(400).send({
+        error: "Invalid category name",
+      });
+    }
 
-    const updated = await updateCategory(categoryId, name);
+    const updated = await updateCategory(categoryId, name.trim());
 
     if (!updated) {
       return reply.code(404).send({
@@ -68,13 +79,14 @@ export async function categoryRoutes(app: FastifyInstance) {
     return reply.code(200).send(updated);
   });
 
-  // Delete category
-  app.delete("/categories/:id", async (request, reply) => {
+  // Delete category — moderators only
+  app.delete("/categories/:id", {
+    preHandler: [authenticate, requireModerator],
+  }, async (request, reply) => {
     const { id } = request.params as { id: string };
-
     const categoryId = Number(id);
 
-    if (!Number.isInteger(categoryId)) {
+    if (!Number.isSafeInteger(categoryId) || categoryId <= 0) {
       return reply.code(400).send({
         error: "Invalid category ID",
       });

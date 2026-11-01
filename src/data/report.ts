@@ -1,3 +1,4 @@
+
 import { db } from "../prisma/db.js";
 
 export async function createReport(
@@ -6,6 +7,19 @@ export async function createReport(
     reason: string,
     status: string
 ) {
+    const post = await db.orm.public.Post
+        .select("id", "status", "visibility")
+        .where({ id: postId })
+        .first();
+
+    if (!post) {
+        throw new Error("POST_NOT_FOUND");
+    }
+
+    if (post.status !== "published" || post.visibility !== "public") {
+        throw new Error("POST_NOT_AVAILABLE");
+    }
+
     return await db.orm.public.Report.create({
         postId,
         userId,

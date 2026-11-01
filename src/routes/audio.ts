@@ -123,7 +123,11 @@ export async function audioRoutes(app: FastifyInstance) {
         // Database record created; the asset should now be retained.
         uploadedPublicId = undefined;
 
-        return reply.code(201).send(audio);
+        return reply.code(201).send({
+                id: audio.id,
+                audioRef: audio.audioRef,
+                length: audio.length,
+              });
       } catch (error) {
         request.log.error(error, "Audio upload failed");
 

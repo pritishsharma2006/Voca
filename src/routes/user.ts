@@ -1,8 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import {
     getUserById,
-    updateUser,
-    deleteUser
+    updateUser
 } from "../data/user.js";
 import { authenticate } from "../plugins/authenticate.js";
 
@@ -48,6 +47,16 @@ export async function userRoutes(app: FastifyInstance) {
         const id = Number(request.params.id);
         const { username } = request.body;
 
+        if (
+            typeof username !== "string" ||
+            username.trim().length === 0 ||
+            username.trim().length > 30
+        ) {
+            return reply.code(400).send({
+                error: "Invalid username"
+            });
+        }
+
         const { userId } = request.user as {
             userId: number;
             username: string;
@@ -66,7 +75,7 @@ export async function userRoutes(app: FastifyInstance) {
             });
         }
 
-        const user = await updateUser(id, username);
+        const user = await updateUser(id, username.trim());
 
         if (!user) {
             return reply.code(404).send({
@@ -79,34 +88,14 @@ export async function userRoutes(app: FastifyInstance) {
 
 
     // DELETE ACCOUNT
+    // DELETE ACCOUNT - TEMPORARILY DISABLED
     app.delete<{
         Params: { id: string };
     }>("/users/:id", {
         preHandler: authenticate
-    }, async (request, reply) => {
-
-        const id = Number(request.params.id);
-
-        const { userId } = request.user as {
-            userId: number;
-            username: string;
-        };
-
-        if (!Number.isSafeInteger(id) || id <= 0) {
-            return reply.code(400).send({
-                error: "Bad Request"
+        }, async (_request, reply) => {
+            return reply.code(503).send({
+                error: "Account deletion is temporarily unavailable"
             });
-        }
-
-        if (id !== userId) {
-            return reply.code(403).send({
-                error: "Forbidden",
-                message: "You can only delete your own account"
-            });
-        }
-
-        await deleteUser(id);
-
-        return reply.code(204).send();
     });
 }

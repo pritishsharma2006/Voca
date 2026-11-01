@@ -85,9 +85,21 @@ export async function updatePost(
     userId: number,
     status: string
 ) {
-    return await db.orm.public.Post
+    await db.orm.public.Post
         .where({ id, userId })
         .update({ status });
+
+    return await db.orm.public.Post
+        .select(
+            "id",
+            "userId",
+            "audioId",
+            "status",
+            "visibility",
+            "isAnonymous"
+        )
+        .where({ id, userId })
+        .first();
 }
 
 export async function deletePost(

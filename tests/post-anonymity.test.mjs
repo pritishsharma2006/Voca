@@ -139,6 +139,51 @@ function stubPublicPostReads(post) {
   });
 }
 
+function stubPostUpdate({ ownerId = 7, postUserId = 7 } = {}) {
+  let updatedStatus = null;
+
+  Object.defineProperty(db, "orm", {
+    configurable: true,
+    writable: true,
+    value: {
+      public: {
+        Post: {
+          select() {
+            return this;
+          },
+          where() {
+            return this;
+          },
+          async first() {
+            return {
+              id: 1,
+              userId: postUserId,
+              audioId: 5,
+              status: updatedStatus ?? "published",
+              visibility: "public",
+              isAnonymous: true,
+            };
+          },
+          async update(data) {
+            updatedStatus = data.status;
+          },
+        },
+        User: {
+          select() {
+            return this;
+          },
+          where() {
+            return this;
+          },
+          async first() {
+            return { id: 7, username: "test-user" };
+          },
+        },
+      },
+    },
+  });
+}
+
 async function createAuthenticatedApp(userId = 7) {
   const app = await createApp();
   const token = app.jwt.sign({
@@ -364,6 +409,64 @@ test("public post list hides the creator of anonymous posts", async () => {
     assert.equal(response.statusCode, 200, response.body);
     const body = response.json().posts[0];
 
+    assert.equal(body.isAnonymous, true);
+    assert.equal("userId" in body, false);
+    assert.equal("author" in body, false);
+  } finally {
+    await app.close();
+  }
+});
+
+test("public post detail does not expose private posts", async () => {
+  stubPublicPostReads(null);
+
+  const app = await createApp();
+
+  try {
+    const response = await app.inject({
+      method: "GET",
+      url: "/posts/1",
+    });
+
+    assert.equal(response.statusCode, 404);
+  } finally {
+    await app.close();
+  }
+});
+
+test("public post detail does not expose unpublished posts", async () => {
+  stubPublicPostReads(null);
+
+  const app = await createApp();
+
+  try {
+    const response = await app.inject({
+      method: "GET",
+      url: "/posts/1",
+    });
+
+    assert.equal(response.statusCode, 404);
+  } finally {
+    await app.close();
+  }
+});
+
+test("owner can update an anonymous post without exposing creator identity", async () => {
+  stubPostUpdate();
+  const { app, token } = await createAuthenticatedApp();
+
+  try {
+    const response = await app.inject({
+      method: "PATCH",
+      url: "/posts/1",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { status: "unpublished" },
+    });
+
+    assert.equal(response.statusCode, 200, response.body);
+
+    const body = response.json();
+    assert.equal(body.status, "unpublished");
     assert.equal(body.isAnonymous, true);
     assert.equal("userId" in body, false);
     assert.equal("author" in body, false);

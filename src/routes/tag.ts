@@ -5,26 +5,33 @@ import {
   updateTag,
   deleteTag,
 } from "../data/tag.js";
+import { authenticate } from "../plugins/authenticate.js";
+import { requireModerator } from "../plugins/requireModerator.js";
 
 export async function tagRoutes(app: FastifyInstance) {
-  // Create tag
-  app.post("/tags", async (request, reply) => {
-    const { name } = request.body as {
-      name: string;
-    };
+  // Create tag — moderators only
+  app.post("/tags", {
+    preHandler: [authenticate, requireModerator],
+  }, async (request, reply) => {
+    const { name } = request.body as { name: string };
 
-    const tag = await createTag(name);
+    if (typeof name !== "string" || !name.trim()) {
+      return reply.code(400).send({
+        error: "Invalid tag name",
+      });
+    }
+
+    const tag = await createTag(name.trim());
 
     return reply.code(201).send(tag);
   });
 
-  // Get tag
+  // Get tag — public
   app.get("/tags/:id", async (request, reply) => {
     const { id } = request.params as { id: string };
-
     const tagId = Number(id);
 
-    if (!Number.isInteger(tagId)) {
+    if (!Number.isSafeInteger(tagId) || tagId <= 0) {
       return reply.code(400).send({
         error: "Invalid tag ID",
       });
@@ -41,23 +48,27 @@ export async function tagRoutes(app: FastifyInstance) {
     return reply.code(200).send(tag);
   });
 
-  // Update tag
-  app.patch("/tags/:id", async (request, reply) => {
+  // Update tag — moderators only
+  app.patch("/tags/:id", {
+    preHandler: [authenticate, requireModerator],
+  }, async (request, reply) => {
     const { id } = request.params as { id: string };
-
     const tagId = Number(id);
+    const { name } = request.body as { name: string };
 
-    if (!Number.isInteger(tagId)) {
+    if (!Number.isSafeInteger(tagId) || tagId <= 0) {
       return reply.code(400).send({
         error: "Invalid tag ID",
       });
     }
 
-    const { name } = request.body as {
-      name: string;
-    };
+    if (typeof name !== "string" || !name.trim()) {
+      return reply.code(400).send({
+        error: "Invalid tag name",
+      });
+    }
 
-    const updated = await updateTag(tagId, name);
+    const updated = await updateTag(tagId, name.trim());
 
     if (!updated) {
       return reply.code(404).send({
@@ -68,13 +79,14 @@ export async function tagRoutes(app: FastifyInstance) {
     return reply.code(200).send(updated);
   });
 
-  // Delete tag
-  app.delete("/tags/:id", async (request, reply) => {
+  // Delete tag — moderators only
+  app.delete("/tags/:id", {
+    preHandler: [authenticate, requireModerator],
+  }, async (request, reply) => {
     const { id } = request.params as { id: string };
-
     const tagId = Number(id);
 
-    if (!Number.isInteger(tagId)) {
+    if (!Number.isSafeInteger(tagId) || tagId <= 0) {
       return reply.code(400).send({
         error: "Invalid tag ID",
       });

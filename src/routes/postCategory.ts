@@ -4,21 +4,49 @@ import {
   getPostCategory,
   deletePostCategory,
 } from "../data/postCategory.js";
+import { getPostByIdForOwnershipCheck } from "../data/post.js";
+import { authenticate } from "../plugins/authenticate.js";
 
 export async function postCategoryRoutes(app: FastifyInstance) {
-  // Add category to post
-  app.post("/post-categories", async (request, reply) => {
+  // Add category to post — owner only
+  app.post("/post-categories", {
+    preHandler: authenticate,
+  }, async (request, reply) => {
     const { postId, categoryId } = request.body as {
       postId: number;
       categoryId: number;
     };
+
+    const { userId } = request.user as {
+      userId: number;
+      username: string;
+    };
+
+    if (
+      !Number.isSafeInteger(postId) || postId <= 0 ||
+      !Number.isSafeInteger(categoryId) || categoryId <= 0
+    ) {
+      return reply.code(400).send({
+        error: "Invalid post ID or category ID",
+      });
+    }
+
+    const post = await getPostByIdForOwnershipCheck(postId);
+
+    if (!post) {
+      return reply.code(404).send({ error: "Post not found" });
+    }
+
+    if (post.userId !== userId) {
+      return reply.code(403).send({ error: "Forbidden" });
+    }
 
     const relation = await createPostCategory(postId, categoryId);
 
     return reply.code(201).send(relation);
   });
 
-  // Get post-category relationship
+  // Get post-category relationship — public
   app.get("/post-categories/:postId/:categoryId", async (request, reply) => {
     const { postId, categoryId } = request.params as {
       postId: string;
@@ -29,18 +57,15 @@ export async function postCategoryRoutes(app: FastifyInstance) {
     const parsedCategoryId = Number(categoryId);
 
     if (
-      !Number.isInteger(parsedPostId) ||
-      !Number.isInteger(parsedCategoryId)
+      !Number.isSafeInteger(parsedPostId) || parsedPostId <= 0 ||
+      !Number.isSafeInteger(parsedCategoryId) || parsedCategoryId <= 0
     ) {
       return reply.code(400).send({
         error: "Invalid post ID or category ID",
       });
     }
 
-    const relation = await getPostCategory(
-      parsedPostId,
-      parsedCategoryId
-    );
+    const relation = await getPostCategory(parsedPostId, parsedCategoryId);
 
     if (!relation) {
       return reply.code(404).send({
@@ -51,41 +76,57 @@ export async function postCategoryRoutes(app: FastifyInstance) {
     return reply.code(200).send(relation);
   });
 
-  // Remove category from post
-  app.delete(
-    "/post-categories/:postId/:categoryId",
-    async (request, reply) => {
-      const { postId, categoryId } = request.params as {
-        postId: string;
-        categoryId: string;
-      };
+  // Remove category from post — owner only
+  app.delete("/post-categories/:postId/:categoryId", {
+    preHandler: authenticate,
+  }, async (request, reply) => {
+    const { postId, categoryId } = request.params as {
+      postId: string;
+      categoryId: string;
+    };
 
-      const parsedPostId = Number(postId);
-      const parsedCategoryId = Number(categoryId);
+    const parsedPostId = Number(postId);
+    const parsedCategoryId = Number(categoryId);
 
-      if (
-        !Number.isInteger(parsedPostId) ||
-        !Number.isInteger(parsedCategoryId)
-      ) {
-        return reply.code(400).send({
-          error: "Invalid post ID or category ID",
-        });
-      }
+    const { userId } = request.user as {
+      userId: number;
+      username: string;
+    };
 
-      const existing = await getPostCategory(
-        parsedPostId,
-        parsedCategoryId
-      );
-
-      if (!existing) {
-        return reply.code(404).send({
-          error: "Post-category relationship not found",
-        });
-      }
-
-      await deletePostCategory(parsedPostId, parsedCategoryId);
-
-      return reply.code(204).send();
+    if (
+      !Number.isSafeInteger(parsedPostId) || parsedPostId <= 0 ||
+      !Number.isSafeInteger(parsedCategoryId) || parsedCategoryId <= 0
+    ) {
+      return reply.code(400).send({
+        error: "Invalid post ID or category ID",
+      });
     }
-  );
+
+    const post = await getPostByIdForOwnershipCheck(parsedPostId);
+
+    if (!post) {
+      return reply.code(404).send({
+        error: "Post not found",
+      });
+    }
+
+    if (post.userId !== userId) {
+      return reply.code(403).send({ error: "Forbidden" });
+    }
+
+    const existing = await getPostCategory(
+      parsedPostId,
+      parsedCategoryId
+    );
+
+    if (!existing) {
+      return reply.code(404).send({
+        error: "Post-category relationship not found",
+      });
+    }
+
+    await deletePostCategory(parsedPostId, parsedCategoryId);
+
+    return reply.code(204).send();
+  });
 }
