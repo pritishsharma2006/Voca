@@ -42,6 +42,35 @@ export async function getPublicAudioById(id: number) {
     .first();
 }
 
+export async function getDraftAudios(userId: number) {
+  const audios = await db.orm.public.Audio
+    .select("id", "audioRef", "length")
+    .where({ userId })
+    .all();
+
+  const drafts = await Promise.all(
+    audios.map(async (audio) => {
+      const post = await db.orm.public.Post
+        .select("id")
+        .where({ audioId: audio.id })
+        .first();
+
+      return post ? null : audio;
+    })
+  );
+
+  return drafts.filter((audio) => audio !== null);
+}
+
+export async function isAudioAttachedToPost(audioId: number) {
+  const post = await db.orm.public.Post
+    .select("id")
+    .where({ audioId })
+    .first();
+
+  return post !== null;
+}
+
 export async function getAudioOwnerById(audioId: number) {
   return await db.orm.public.Audio
     .select("userId")

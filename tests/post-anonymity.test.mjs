@@ -89,11 +89,20 @@ function stubPostCreation({ audioOwnerId = 7 } = {}) {
           },
         },
         Post: {
+          select() {
+           return this;
+          },
+          where() {
+           return this;
+          },
+          async first() {
+            return null;
+          },
           async create(data) {
             created.push(data);
-            return {
-              id: 1,
-              ...data,
+           return {
+             id: 1,
+             ...data,
               likeCount: 0,
             };
           },
@@ -470,6 +479,142 @@ test("owner can update an anonymous post without exposing creator identity", asy
     assert.equal(body.isAnonymous, true);
     assert.equal("userId" in body, false);
     assert.equal("author" in body, false);
+  } finally {
+    await app.close();
+  }
+});
+
+function stubFeedPosts() {
+  const posts = [
+    {
+      id: 1,
+      userId: 42,
+      audioId: 5,
+      status: "published",
+      visibility: "public",
+      isAnonymous: true,
+    },
+    {
+      id: 2,
+      userId: 7,
+      audioId: 6,
+      status: "published",
+      visibility: "public",
+      isAnonymous: false,
+    },
+  ];
+
+  let filters = {};
+
+  Object.defineProperty(db, "orm", {
+    configurable: true,
+    writable: true,
+    value: {
+      public: {
+        Post: {
+          select() {
+            return this;
+          },
+          where(value) {
+            filters = value;
+            return this;
+          },
+          limit() {
+            return this;
+          },
+          offset() {
+            return this;
+          },
+          orderBy() {
+            return this;
+          },
+          async all() {
+            return posts.filter((post) =>
+              Object.entries(filters).every(
+                ([key, value]) => post[key] === value
+              )
+            );
+          },
+        },
+        User: {
+          select() {
+            return this;
+          },
+          where() {
+            return this;
+          },
+          async first() {
+            return { id: 7, username: "test-user" };
+          },
+        },
+      },
+    },
+  });
+}
+
+test("guest feed returns anonymous posts only", async () => {
+  stubFeedPosts();
+  const app = await createApp();
+
+  try {
+    const response = await app.inject({
+      method: "GET",
+      url: "/posts",
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+
+    assert.equal(body.posts.length, 1);
+    assert.equal(body.posts[0].id, 1);
+    assert.equal(body.posts[0].isAnonymous, true);
+    assert.equal("userId" in body.posts[0], false);
+    assert.equal("author" in body.posts[0], false);
+  } finally {
+    await app.close();
+  }
+});
+
+test("authenticated feed returns anonymous and non-anonymous posts", async () => {
+  stubFeedPosts();
+  const { app, token } = await createAuthenticatedApp();
+
+  try {
+    const response = await app.inject({
+      method: "GET",
+      url: "/posts",
+      headers: { authorization: `Bearer ${token}` },
+    });
+
+    assert.equal(response.statusCode, 200);
+    const body = response.json();
+
+    assert.equal(body.posts.length, 2);
+    assert.equal(body.posts[0].isAnonymous, true);
+    assert.equal("userId" in body.posts[0], false);
+    assert.equal("author" in body.posts[0], false);
+
+    assert.equal(body.posts[1].isAnonymous, false);
+    assert.deepEqual(body.posts[1].author, {
+      id: 7,
+      username: "test-user",
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+test("feed rejects an invalid authentication token", async () => {
+  const app = await createApp();
+
+  try {
+    const response = await app.inject({
+      method: "GET",
+      url: "/posts",
+      headers: { authorization: "Bearer invalid-token" },
+    });
+
+    assert.equal(response.statusCode, 401);
   } finally {
     await app.close();
   }

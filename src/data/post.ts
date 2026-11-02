@@ -18,6 +18,14 @@ export async function createPost(
     if (audio.userId !== userId) {
         throw new Error("AUDIO_FORBIDDEN");
     }
+    const existingPost = await db.orm.public.Post
+        .select("id")
+        .where({ audioId })
+        .first();
+
+    if (existingPost) {
+        throw new Error("AUDIO_ALREADY_USED");
+    }
 
     return await db.orm.public.Post.create({
         userId,
@@ -53,7 +61,11 @@ export async function getPostByIdForOwnershipCheck(id: number) {
         .first();
 }
 
-export async function getPosts(limit: number, offset: number) {
+export async function getPosts(
+    limit: number,
+    offset: number,
+    guestOnly: boolean = false
+) {
     const rows = await db.orm.public.Post
         .select(
             "id",
@@ -65,7 +77,8 @@ export async function getPosts(limit: number, offset: number) {
         )
         .where({
             status: "published",
-            visibility: "public"
+            visibility: "public",
+            ...(guestOnly ? { isAnonymous: true } : {})
         })
         .limit(limit + 1)
         .offset(offset)

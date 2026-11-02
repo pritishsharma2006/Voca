@@ -10,6 +10,7 @@ import {
   updatePost,
   deletePost,
 } from "../data/post.js";
+import { optionalAuthenticate } from "../plugins/optionalAuthenticate.js";
 import { authenticate } from "../plugins/authenticate.js";
 import { requireModerator } from "../plugins/requireModerator.js";
 
@@ -102,6 +103,13 @@ export async function postRoutes(app: FastifyInstance) {
             message: "You cannot create a post using another user's audio",
           });
         }
+
+        if (error.message === "AUDIO_ALREADY_USED") {
+          return reply.code(409).send({
+            error: "Audio Already Used",
+            message: "This audio is already attached to a post",
+          });
+        }
       }
 
       throw error;
@@ -131,7 +139,7 @@ export async function postRoutes(app: FastifyInstance) {
   // READ MANY
   app.get<{
     Querystring: { limit?: string; offset?: string };
-  }>("/posts", async (request, reply) => {
+  }>("/posts", { preHandler: optionalAuthenticate }, async (request, reply) => {
     const { limit = "10", offset = "0" } = request.query;
     const limitNumber = Number(limit);
     const offsetNumber = Number(offset);
@@ -146,7 +154,8 @@ export async function postRoutes(app: FastifyInstance) {
     }
 
     const finalLimit = Math.min(limitNumber, 10);
-    const result = await getPosts(finalLimit, offsetNumber);
+    const guestOnly = !request.user;
+    const result = await getPosts(finalLimit, offsetNumber, guestOnly);
     const publicPosts = await Promise.all(
       result.posts.map((post) => toPublicPost(post))
     );

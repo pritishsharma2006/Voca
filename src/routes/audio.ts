@@ -6,6 +6,8 @@ import {
   createAudio,
   getAudioById,
   getPublicAudioById,
+  getDraftAudios,
+  isAudioAttachedToPost,
   deleteAudio,
 } from "../data/audio.js";
 import { authenticate } from "../plugins/authenticate.js";
@@ -98,9 +100,7 @@ export async function audioRoutes(app: FastifyInstance) {
         uploadedPublicId = result.public_id;
 
         if (file.file.truncated) {
-          return reply.code(413).send({
-            error: "Audio file exceeds the upload limit",
-          });
+          throw new Error("Audio file exceeds the upload limit");
         }
 
         if (
@@ -108,9 +108,7 @@ export async function audioRoutes(app: FastifyInstance) {
           !Number.isFinite(result.duration) ||
           result.duration <= 0
         ) {
-          return reply.code(422).send({
-            error: "Could not determine audio duration",
-          });
+          throw new Error("INVALID_AUDIO_DURATION");
         }
 
         const audio = await createAudio(
@@ -124,10 +122,10 @@ export async function audioRoutes(app: FastifyInstance) {
         uploadedPublicId = undefined;
 
         return reply.code(201).send({
-                id: audio.id,
-                audioRef: audio.audioRef,
-                length: audio.length,
-              });
+          id: audio.id,
+          audioRef: audio.audioRef,
+          length: audio.length,
+        });
       } catch (error) {
         request.log.error(error, "Audio upload failed");
 
@@ -153,10 +151,32 @@ export async function audioRoutes(app: FastifyInstance) {
           });
         }
 
+        if (
+          error instanceof Error &&
+          error.message === "INVALID_AUDIO_DURATION"
+        ) {
+          return reply.code(422).send({
+            error: "Could not determine audio duration",
+          });
+        }
+
         return reply.code(500).send({
           error: "Audio upload failed",
         });
       }
+    }
+  );
+
+  // READ DRAFTS — authenticated users can retrieve their own drafts
+  app.get(
+    "/audio/drafts",
+    { preHandler: authenticate },
+    async (request, reply) => {
+      const { userId } = request.user as AuthenticatedUser;
+
+      const drafts = await getDraftAudios(userId);
+
+      return reply.code(200).send(drafts);
     }
   );
 
@@ -201,6 +221,14 @@ export async function audioRoutes(app: FastifyInstance) {
 
       if (audio.userId !== userId) {
         return reply.code(403).send({ error: "Forbidden" });
+      }
+
+      const attachedToPost = await isAudioAttachedToPost(id);
+
+      if (attachedToPost) {
+        return reply.code(409).send({
+          error: "Cannot delete audio attached to a post",
+        });
       }
 
       if (!audio.cloudinaryPublicId) {
