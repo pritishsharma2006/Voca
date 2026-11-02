@@ -168,3 +168,39 @@ export async function getPublicPostAuthor(userId: number) {
         .where({ id: userId })
         .first();
 }
+
+export async function getPostsByCategory(
+  categoryId: number,
+  limit: number,
+  offset: number,
+  guestOnly = false
+) {
+  const rows = await db.orm.public.Post
+    .select(
+      "id",
+      "userId",
+      "audioId",
+      "status",
+      "visibility",
+      "isAnonymous"
+    )
+    .where({
+      status: "published",
+      visibility: "public",
+      ...(guestOnly ? { isAnonymous: true } : {}),
+    })
+    .where((p) =>
+      p.categories.some((pc) => pc.categoryId.eq(categoryId))
+    )
+    .limit(limit + 1)
+    .offset(offset)
+    .orderBy((p) => p.createdAt.desc())
+    .all();
+
+  const hasMore = rows.length > limit;
+
+  return {
+    posts: rows.slice(0, limit),
+    hasMore,
+  };
+}

@@ -6,11 +6,13 @@ import {
   getPostByIdForOwnershipCheck,
   getPostIdentity,
   getPosts,
+  getPostsByCategory,
   getPublicPostAuthor,
   updatePost,
   deletePost,
 } from "../data/post.js";
 import { optionalAuthenticate } from "../plugins/optionalAuthenticate.js";
+import { getCategoryById } from "../data/category.js";
 import { authenticate } from "../plugins/authenticate.js";
 import { requireModerator } from "../plugins/requireModerator.js";
 
@@ -165,6 +167,55 @@ export async function postRoutes(app: FastifyInstance) {
       posts: publicPosts,
     });
   });
+
+    // READ POSTS BY CATEGORY
+  app.get<{
+    Params: { categoryId: string };
+    Querystring: { limit?: string; offset?: string };
+  }>(
+    "/categories/:categoryId/posts",
+    { preHandler: optionalAuthenticate },
+    async (request, reply) => {
+      const categoryId = Number(request.params.categoryId);
+      const { limit = "10", offset = "0" } = request.query;
+
+      const limitNumber = Number(limit);
+      const offsetNumber = Number(offset);
+
+      if (
+        !Number.isSafeInteger(categoryId) ||
+        categoryId <= 0 ||
+        !Number.isSafeInteger(limitNumber) ||
+        !Number.isSafeInteger(offsetNumber) ||
+        limitNumber <= 0 ||
+        offsetNumber < 0
+      ) {
+        return reply.code(400).send({ error: "Bad Request" });
+      }
+
+      const category = await getCategoryById(categoryId);
+
+      if (!category) {
+        return reply.code(404).send({ error: "Category Not Found" });
+      }
+
+      const result = await getPostsByCategory(
+        categoryId,
+        Math.min(limitNumber, 10),
+        offsetNumber,
+        !request.user
+      );
+
+      const publicPosts = await Promise.all(
+        result.posts.map((post) => toPublicPost(post))
+      );
+
+      return reply.code(200).send({
+        ...result,
+        posts: publicPosts,
+      });
+    }
+  );
 
   // CREATOR IDENTITY — moderators only
   app.get<{ Params: { id: string } }>(
