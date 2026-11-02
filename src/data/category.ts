@@ -24,3 +24,9 @@ export async function deleteCategory(id: number) {
     .where({ id })
     .delete();
 }
+
+export async function getAllCategories() {
+  return await db.orm.public.Category
+    .select("id", "name")
+    .all();
+}

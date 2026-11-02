@@ -24,3 +24,9 @@ export async function deleteTag(id: number) {
     .where({ id })
     .delete();
 }
+
+export async function getAllTags() {
+  return await db.orm.public.Tag
+    .select("id", "name")
+    .all();
+}

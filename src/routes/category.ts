@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import {
   createCategory,
   getCategoryById,
+  getAllCategories,
   updateCategory,
   deleteCategory,
 } from "../data/category.js";
@@ -24,6 +25,12 @@ export async function categoryRoutes(app: FastifyInstance) {
     const category = await createCategory(name.trim());
 
     return reply.code(201).send(category);
+  });
+
+  // Get all categories — public
+  app.get("/categories", async (_request, reply) => {
+    const categories = await getAllCategories();
+    return reply.code(200).send(categories);
   });
 
   // Get category — public
