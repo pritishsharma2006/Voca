@@ -7,10 +7,12 @@ import {
   getPostIdentity,
   getPosts,
   getPostsByCategory,
+  getPostsByTag,
   getPublicPostAuthor,
   updatePost,
   deletePost,
 } from "../data/post.js";
+import { getTagById } from "../data/tag.js";
 import { optionalAuthenticate } from "../plugins/optionalAuthenticate.js";
 import { getCategoryById } from "../data/category.js";
 import { authenticate } from "../plugins/authenticate.js";
@@ -201,6 +203,55 @@ export async function postRoutes(app: FastifyInstance) {
 
       const result = await getPostsByCategory(
         categoryId,
+        Math.min(limitNumber, 10),
+        offsetNumber,
+        !request.user
+      );
+
+      const publicPosts = await Promise.all(
+        result.posts.map((post) => toPublicPost(post))
+      );
+
+      return reply.code(200).send({
+        ...result,
+        posts: publicPosts,
+      });
+    }
+  );
+
+    // READ POSTS BY TAG
+  app.get<{
+    Params: { tagId: string };
+    Querystring: { limit?: string; offset?: string };
+  }>(
+    "/tags/:tagId/posts",
+    { preHandler: optionalAuthenticate },
+    async (request, reply) => {
+      const tagId = Number(request.params.tagId);
+      const { limit = "10", offset = "0" } = request.query;
+
+      const limitNumber = Number(limit);
+      const offsetNumber = Number(offset);
+
+      if (
+        !Number.isSafeInteger(tagId) ||
+        tagId <= 0 ||
+        !Number.isSafeInteger(limitNumber) ||
+        !Number.isSafeInteger(offsetNumber) ||
+        limitNumber <= 0 ||
+        offsetNumber < 0
+      ) {
+        return reply.code(400).send({ error: "Bad Request" });
+      }
+
+      const tag = await getTagById(tagId);
+
+      if (!tag) {
+        return reply.code(404).send({ error: "Tag Not Found" });
+      }
+
+      const result = await getPostsByTag(
+        tagId,
         Math.min(limitNumber, 10),
         offsetNumber,
         !request.user

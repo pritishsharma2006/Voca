@@ -204,3 +204,39 @@ export async function getPostsByCategory(
     hasMore,
   };
 }
+
+export async function getPostsByTag(
+  tagId: number,
+  limit: number,
+  offset: number,
+  guestOnly = false
+) {
+  const rows = await db.orm.public.Post
+    .select(
+      "id",
+      "userId",
+      "audioId",
+      "status",
+      "visibility",
+      "isAnonymous"
+    )
+    .where({
+      status: "published",
+      visibility: "public",
+      ...(guestOnly ? { isAnonymous: true } : {}),
+    })
+    .where((p) =>
+      p.tags.some((pt) => pt.tagId.eq(tagId))
+    )
+    .limit(limit + 1)
+    .offset(offset)
+    .orderBy((p) => p.createdAt.desc())
+    .all();
+
+  const hasMore = rows.length > limit;
+
+  return {
+    posts: rows.slice(0, limit),
+    hasMore,
+  };
+}

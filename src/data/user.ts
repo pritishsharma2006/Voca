@@ -42,3 +42,10 @@ export async function deleteUser(id: number) {
         .where({ id })
         .delete();
 }
+
+export async function searchPublicUsers(username: string) {
+    return await db.orm.public.User
+        .select("id", "username")
+        .where({ username })
+        .all();
+}
