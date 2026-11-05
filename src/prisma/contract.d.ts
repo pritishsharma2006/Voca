@@ -33,7 +33,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'07e76c244a0632f7638f1e6813ed6805d583a3be797880398457770aa8389a20'>;
+  StorageHashBase<'3a4b9c716b8f92d7d5868bf2af473a86c9a2f2267538a1f023362d7a12c059c2'>;
 export type ExecutionHash =
   ExecutionHashBase<'d136d4f05e2e3d8f426c4d8f934b62a391c5734814ae570db0aeb3d8a367cdc0'>;
 export type ProfileHash =
@@ -243,8 +243,10 @@ export type FieldOutputTypes = {
   readonly public: {
     readonly Audio: {
       readonly id: CodecTypes['pg/int4@1']['output'];
-      readonly audioRef: CodecTypes['pg/text@1']['output'];
-      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['output'];
+      readonly audioRef: CodecTypes['pg/text@1']['output'] | null;
+      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['output'] | null;
+      readonly storageProvider: CodecTypes['pg/text@1']['output'];
+      readonly storageKey: CodecTypes['pg/text@1']['output'] | null;
       readonly length: CodecTypes['pg/int4@1']['output'];
       readonly userId: CodecTypes['pg/int4@1']['output'];
     };
@@ -339,8 +341,10 @@ export type FieldInputTypes = {
   readonly public: {
     readonly Audio: {
       readonly id: CodecTypes['pg/int4@1']['input'];
-      readonly audioRef: CodecTypes['pg/text@1']['input'];
-      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['input'];
+      readonly audioRef: CodecTypes['pg/text@1']['input'] | null;
+      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['input'] | null;
+      readonly storageProvider: CodecTypes['pg/text@1']['input'];
+      readonly storageKey: CodecTypes['pg/text@1']['input'] | null;
       readonly length: CodecTypes['pg/int4@1']['input'];
       readonly userId: CodecTypes['pg/int4@1']['input'];
     };
@@ -434,10 +438,12 @@ export type FieldInputTypes = {
 export type StorageColumnTypes = {
   readonly public: {
     readonly audio: {
-      readonly audioRef: CodecTypes['pg/text@1']['output'];
-      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['output'];
+      readonly audioRef: CodecTypes['pg/text@1']['output'] | null;
+      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['output'] | null;
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly length: CodecTypes['pg/int4@1']['output'];
+      readonly storageKey: CodecTypes['pg/text@1']['output'] | null;
+      readonly storageProvider: CodecTypes['pg/text@1']['output'];
       readonly userId: CodecTypes['pg/int4@1']['output'];
     };
     readonly bookmark: {
@@ -530,10 +536,12 @@ export type StorageColumnTypes = {
 export type StorageColumnInputTypes = {
   readonly public: {
     readonly audio: {
-      readonly audioRef: CodecTypes['pg/text@1']['input'];
-      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['input'];
+      readonly audioRef: CodecTypes['pg/text@1']['input'] | null;
+      readonly cloudinaryPublicId: CodecTypes['pg/text@1']['input'] | null;
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly length: CodecTypes['pg/int4@1']['input'];
+      readonly storageKey: CodecTypes['pg/text@1']['input'] | null;
+      readonly storageProvider: CodecTypes['pg/text@1']['input'];
       readonly userId: CodecTypes['pg/int4@1']['input'];
     };
     readonly bookmark: {
@@ -655,12 +663,26 @@ type ContractBase = Omit<
                 readonly audioRef: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
+                  readonly nullable: true;
                 };
                 readonly cloudinaryPublicId: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly storageProvider: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'cloudinary'>;
+                  };
+                };
+                readonly storageKey: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                 };
                 readonly length: {
                   readonly nativeType: 'int4';
@@ -1548,11 +1570,19 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
               readonly audioRef: {
-                readonly nullable: false;
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly cloudinaryPublicId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly storageProvider: {
                 readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly storageKey: {
+                readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
               readonly length: {
@@ -1589,6 +1619,8 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly audioRef: { readonly column: 'audioRef' };
                 readonly cloudinaryPublicId: { readonly column: 'cloudinaryPublicId' };
+                readonly storageProvider: { readonly column: 'storageProvider' };
+                readonly storageKey: { readonly column: 'storageKey' };
                 readonly length: { readonly column: 'length' };
                 readonly userId: { readonly column: 'userId' };
               };

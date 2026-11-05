@@ -47,9 +47,11 @@ model Post {
 }
 
 model Audio {
-  id                 Int    @id @default(autoincrement())
-  audioRef           String
-  cloudinaryPublicId String
+  id                 Int     @id @default(autoincrement())
+  audioRef           String?
+  cloudinaryPublicId String?
+  storageProvider    String  @default("cloudinary")
+  storageKey         String?
   length             Int
   userId             Int
 

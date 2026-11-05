@@ -1,7 +1,7 @@
+
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import test from "node:test";
-import { once } from "node:events";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
@@ -12,6 +12,7 @@ import {
   R2AudioStorage,
   StorageError,
   type S3Sender,
+  type UploadFactory,
 } from "./storage.js";
 
 function createSender() {
@@ -27,11 +28,22 @@ function createSender() {
   return { sender, commands };
 }
 
+const mockUploadFactory: UploadFactory = async (client, params) => {
+  await client.send(new PutObjectCommand(params));
+};
+
 const validKey = "audio/550e8400-e29b-41d4-a716-446655440000";
 
 test("uploadAudio streams the body to R2 and sets content type", async () => {
   const { sender, commands } = createSender();
-  const storage = new R2AudioStorage(sender, "test-bucket");
+
+  const storage = new R2AudioStorage(
+    sender,
+    "test-bucket",
+    undefined,
+    mockUploadFactory
+  );
+
   const body = Readable.from(["audio-data"]);
 
   const result = await storage.uploadAudio({
@@ -41,7 +53,7 @@ test("uploadAudio streams the body to R2 and sets content type", async () => {
 
   assert.match(
     result.key,
-    /^audio\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    /^audio\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
   );
 
   assert.equal(result.contentType, "audio/mpeg");
@@ -58,7 +70,13 @@ test("uploadAudio streams the body to R2 and sets content type", async () => {
 
 test("uploadAudio generates unique keys and masks unsupported types", async () => {
   const { sender } = createSender();
-  const storage = new R2AudioStorage(sender, "test-bucket");
+
+  const storage = new R2AudioStorage(
+    sender,
+    "test-bucket",
+    undefined,
+    mockUploadFactory
+  );
 
   const first = await storage.uploadAudio({
     body: new Uint8Array([1]),
@@ -81,7 +99,12 @@ test("uploadAudio wraps R2 failures", async () => {
     },
   };
 
-  const storage = new R2AudioStorage(sender, "test-bucket");
+  const storage = new R2AudioStorage(
+    sender,
+    "test-bucket",
+    undefined,
+    mockUploadFactory
+  );
 
   await assert.rejects(
     storage.uploadAudio({
@@ -149,6 +172,7 @@ test("signed URL generation validates expiry and wraps failures", async () => {
 
 test("deleteAudio sends DeleteObjectCommand", async () => {
   const { sender, commands } = createSender();
+
   const storage = new R2AudioStorage(sender, "test-bucket");
 
   await storage.deleteAudio(validKey);
@@ -205,22 +229,27 @@ test("uploadAudio handles a large stream incrementally", async () => {
 
   const commands: unknown[] = [];
 
-const sender: S3Sender = {
-  async send(command: unknown) {
-    commands.push(command);
+  const sender: S3Sender = {
+    async send(command: unknown) {
+      commands.push(command);
 
-    const uploadCommand = command as PutObjectCommand;
-    const stream = uploadCommand.input.Body as Readable;
+      const uploadCommand = command as PutObjectCommand;
+      const stream = uploadCommand.input.Body as Readable;
 
-    for await (const chunk of stream) {
-      // Consume each chunk without buffering the entire stream.
-    }
+      for await (const chunk of stream) {
+        // Consume each chunk without buffering the entire stream.
+      }
 
-    return {};
-  },
-};
+      return {};
+    },
+  };
 
-  const storage = new R2AudioStorage(sender, "test-bucket");
+  const storage = new R2AudioStorage(
+    sender,
+    "test-bucket",
+    undefined,
+    mockUploadFactory
+  );
 
   const result = await storage.uploadAudio({
     body,
@@ -236,7 +265,7 @@ test("generateSignedPlaybackUrl accepts expiry boundary values", async () => {
   const acceptedExpiries: number[] = [];
 
   const storage = new R2AudioStorage(
-    createSender(),
+    createSender().sender,
     "test-bucket",
     async (_client, _command, options) => {
       acceptedExpiries.push(options.expiresIn);

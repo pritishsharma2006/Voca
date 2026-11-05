@@ -2,22 +2,36 @@
 import { db } from "../prisma/db.js";
 
 export async function createAudio(
-  audioRef: string,
-  cloudinaryPublicId: string,
-  length: number,
-  userId: number
+  input: {
+    audioRef?: string | null;
+    cloudinaryPublicId?: string | null;
+    storageProvider: "cloudinary" | "r2";
+    storageKey?: string | null;
+    length: number;
+    userId: number;
+  }
 ) {
   return await db.orm.public.Audio.create({
-    audioRef,
-    cloudinaryPublicId,
-    length,
-    userId,
+    audioRef: input.audioRef ?? null,
+    cloudinaryPublicId: input.cloudinaryPublicId ?? null,
+    storageProvider: input.storageProvider,
+    storageKey: input.storageKey ?? null,
+    length: input.length,
+    userId: input.userId,
   });
 }
 
 export async function getAudioById(id: number) {
   return await db.orm.public.Audio
-    .select("id", "audioRef", "cloudinaryPublicId", "length", "userId")
+    .select(
+      "id",
+      "audioRef",
+      "cloudinaryPublicId",
+      "storageProvider",
+      "storageKey",
+      "length",
+      "userId"
+    )
     .where({ id })
     .first();
 }
@@ -37,7 +51,13 @@ export async function getPublicAudioById(id: number) {
   }
 
   return await db.orm.public.Audio
-    .select("id", "audioRef", "length")
+    .select(
+      "id",
+      "audioRef",
+      "storageProvider",
+      "storageKey",
+      "length"
+    )
     .where({ id })
     .first();
 }

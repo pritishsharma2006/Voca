@@ -1,6 +1,6 @@
 
 import type { FastifyInstance } from "fastify";
-import { Readable } from "node:stream";
+import { PassThrough } from "node:stream";
 import cloudinary from "../config/cloudinary.js";
 import {
   createAudio,
@@ -11,20 +11,16 @@ import {
   deleteAudio,
 } from "../data/audio.js";
 import { authenticate } from "../plugins/authenticate.js";
+import { audioStorage } from "../services/audio-storage-instance.js";
+import { getAudioDuration } from "../services/media.js";
 
 type AuthenticatedUser = {
   userId: number;
   username: string;
 };
 
-type CloudinaryUploadResult = {
-  secure_url: string;
-  public_id: string;
-  duration?: number;
-};
-
 export async function audioRoutes(app: FastifyInstance) {
-  // CREATE — authenticated users only; upload audio to Cloudinary
+  // CREATE — authenticated users only; upload audio to R2
   app.post(
     "/audio",
     { preHandler: authenticate },
@@ -50,101 +46,108 @@ export async function audioRoutes(app: FastifyInstance) {
         });
       }
 
-      let uploadedPublicId: string | undefined;
+      const r2Stream = new PassThrough();
+      const probeStream = new PassThrough();
+
+      let uploadedKey: string | undefined;
+      let uploadLimitExceeded = false;
+
+      const abortStreams = () => {
+        if (!file.file.destroyed) {
+          file.file.destroy();
+        }
+
+        if (!r2Stream.destroyed) {
+          r2Stream.destroy();
+        }
+
+        if (!probeStream.destroyed) {
+          probeStream.destroy();
+        }
+      };
+
+      file.file.once("error", abortStreams);
+
+      file.file.once("limit", () => {
+        uploadLimitExceeded = true;
+        abortStreams();
+      });
 
       try {
-        const result = await new Promise<CloudinaryUploadResult>(
-          (resolve, reject) => {
-            const upload = cloudinary.uploader.upload_stream(
-              {
-                resource_type: "video",
-                folder: "voca/audio",
-              },
-              (error, result) => {
-                if (error) {
-                  reject(error);
-                } else if (result) {
-                  resolve(result);
-                } else {
-                  reject(new Error("Cloudinary returned no result"));
-                }
-              }
-            );
+        const uploadPromise = audioStorage
+          .uploadAudio({
+            body: r2Stream,
+            contentType: file.mimetype,
+          })
+          .catch((error) => {
+            abortStreams();
+            throw error;
+          });
 
-            file.file.once("limit", () => {
-              upload.destroy(
-                new Error("Audio file exceeds the upload limit")
-              );
-            });
-
-            const source = Readable.from(
-              (async function* () {
-                for await (const chunk of file.file) {
-                  yield chunk;
-                }
-              })()
-            );
-
-            source.once("error", (error) => {
-              upload.destroy(error);
-            });
-
-            upload.once("error", () => {
-              source.destroy();
-            });
-
-            source.pipe(upload);
+        const durationPromise = getAudioDuration(probeStream).catch(
+          (error) => {
+            abortStreams();
+            throw error;
           }
         );
 
-        uploadedPublicId = result.public_id;
+        file.file.pipe(r2Stream);
+        file.file.pipe(probeStream);
 
-        if (file.file.truncated) {
+        const [uploadResult, durationResult] = await Promise.allSettled([
+          uploadPromise,
+          durationPromise,
+        ]);
+
+        if (uploadLimitExceeded || file.file.truncated) {
           throw new Error("Audio file exceeds the upload limit");
         }
 
-        if (
-          typeof result.duration !== "number" ||
-          !Number.isFinite(result.duration) ||
-          result.duration <= 0
-        ) {
-          throw new Error("INVALID_AUDIO_DURATION");
+        if (uploadResult.status === "fulfilled") {
+          uploadedKey = uploadResult.value.key;
         }
 
-        const audio = await createAudio(
-          result.secure_url,
-          result.public_id,
-          Math.round(result.duration),
-          userId
-        );
+        if (uploadResult.status === "rejected") {
+          throw uploadResult.reason;
+        }
 
-        // Database record created; the asset should now be retained.
-        uploadedPublicId = undefined;
+        if (durationResult.status === "rejected") {
+          throw durationResult.reason;
+        }
+
+        const audio = await createAudio({
+          storageProvider: "r2",
+          storageKey: uploadResult.value.key,
+          length: durationResult.value,
+          userId,
+        });
+
+        uploadedKey = undefined;
 
         return reply.code(201).send({
           id: audio.id,
-          audioRef: audio.audioRef,
           length: audio.length,
         });
       } catch (error) {
         request.log.error(error, "Audio upload failed");
 
-        if (uploadedPublicId) {
+        abortStreams();
+
+        if (uploadedKey) {
           try {
-            await cloudinary.uploader.destroy(uploadedPublicId, {
-              resource_type: "video",
-            });
+            await audioStorage.deleteAudio(uploadedKey);
           } catch (cleanupError) {
             request.log.error(
               cleanupError,
-              "Failed to clean up uploaded audio"
+              "Failed to clean up uploaded R2 audio"
             );
           }
         }
 
         if (
-          error instanceof Error &&
-          error.message === "Audio file exceeds the upload limit"
+          uploadLimitExceeded ||
+          (error instanceof Error &&
+            error.message === "Audio file exceeds the upload limit")
         ) {
           return reply.code(413).send({
             error: "Audio file exceeds the upload limit",
@@ -153,7 +156,7 @@ export async function audioRoutes(app: FastifyInstance) {
 
         if (
           error instanceof Error &&
-          error.message === "INVALID_AUDIO_DURATION"
+          error.message === "Invalid audio duration"
         ) {
           return reply.code(422).send({
             error: "Could not determine audio duration",
@@ -196,11 +199,46 @@ export async function audioRoutes(app: FastifyInstance) {
         return reply.code(404).send({ error: "Audio Not Found" });
       }
 
-      return reply.code(200).send(audio);
+      try {
+        if (audio.storageProvider === "r2") {
+          if (!audio.storageKey) {
+            request.log.error(
+              { audioId: id },
+              "R2 storage key is missing"
+            );
+
+            return reply.code(500).send({
+              error: "Audio storage configuration is invalid",
+            });
+          }
+
+          const audioRef = await audioStorage.generateSignedPlaybackUrl(
+            audio.storageKey,
+            { expiresIn: 3600 }
+          );
+
+          return reply.code(200).send({
+            id: audio.id,
+            audioRef,
+            length: audio.length,
+          });
+        }
+
+        return reply.code(200).send(audio);
+      } catch (error) {
+        request.log.error(
+          error,
+          "Failed to generate audio playback URL"
+        );
+
+        return reply.code(502).send({
+          error: "Failed to generate audio playback URL",
+        });
+      }
     }
   );
 
-  // DELETE — audio owner only; remove Cloudinary asset and database record
+  // DELETE — audio owner only; remove asset from its storage provider
   app.delete<{ Params: { id: string } }>(
     "/audio/:id",
     { preHandler: authenticate },
@@ -231,32 +269,42 @@ export async function audioRoutes(app: FastifyInstance) {
         });
       }
 
-      if (!audio.cloudinaryPublicId) {
-        return reply.code(409).send({
-          error: "Cannot delete audio: Cloudinary public ID is missing",
-        });
-      }
-
       try {
-        const result = await cloudinary.uploader.destroy(
-          audio.cloudinaryPublicId,
-          { resource_type: "video" }
-        );
+        if (audio.storageProvider === "r2") {
+          if (!audio.storageKey) {
+            return reply.code(409).send({
+              error: "Cannot delete audio: R2 storage key is missing",
+            });
+          }
 
-        if (result.result !== "ok" && result.result !== "not found") {
-          request.log.error(
-            { result, audioId: id },
-            "Cloudinary asset deletion failed"
+          await audioStorage.deleteAudio(audio.storageKey);
+        } else {
+          if (!audio.cloudinaryPublicId) {
+            return reply.code(409).send({
+              error: "Cannot delete audio: Cloudinary public ID is missing",
+            });
+          }
+
+          const result = await cloudinary.uploader.destroy(
+            audio.cloudinaryPublicId,
+            { resource_type: "video" }
           );
 
-          return reply.code(502).send({
-            error: "Failed to delete audio from storage",
-          });
+          if (result.result !== "ok" && result.result !== "not found") {
+            request.log.error(
+              { result, audioId: id },
+              "Cloudinary asset deletion failed"
+            );
+
+            return reply.code(502).send({
+              error: "Failed to delete audio from storage",
+            });
+          }
         }
       } catch (error) {
         request.log.error(
           { error, audioId: id },
-          "Cloudinary asset deletion failed"
+          "Audio asset deletion failed"
         );
 
         return reply.code(502).send({
@@ -269,7 +317,7 @@ export async function audioRoutes(app: FastifyInstance) {
       } catch (error) {
         request.log.error(
           { error, audioId: id },
-          "Cloudinary asset deleted but database deletion failed"
+          "Audio asset deleted but database deletion failed"
         );
 
         return reply.code(500).send({

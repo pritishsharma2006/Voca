@@ -1,0 +1,172 @@
+[
+  {
+    "id": "column.public.audio.storageKey",
+    "label": "Add column \"storageKey\" to \"audio\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "storageKey",
+        "table": "audio"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"storageKey\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "audio",
+          "storageKey"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"storageKey\"",
+        "sql": "ALTER TABLE \"public\".\"audio\" ADD COLUMN \"storageKey\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"storageKey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "audio",
+          "storageKey"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.audio.storageProvider",
+    "label": "Add column \"storageProvider\" to \"audio\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "storageProvider",
+        "table": "audio"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"storageProvider\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "audio",
+          "storageProvider"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"storageProvider\"",
+        "sql": "ALTER TABLE \"public\".\"audio\" ADD COLUMN \"storageProvider\" text DEFAULT 'cloudinary' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"storageProvider\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "audio",
+          "storageProvider"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.audio.audioRef",
+    "label": "Drop NOT NULL on \"audio\".\"audioRef\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "audioRef",
+        "table": "audio"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"audioRef\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "audio",
+          "audioRef"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"audioRef\"",
+        "sql": "ALTER TABLE \"public\".\"audio\" ALTER COLUMN \"audioRef\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"audioRef\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "audio",
+          "audioRef",
+          "YES"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.dropNotNull.audio.cloudinaryPublicId",
+    "label": "Drop NOT NULL on \"audio\".\"cloudinaryPublicId\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "cloudinaryPublicId",
+        "table": "audio"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"cloudinaryPublicId\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "audio",
+          "cloudinaryPublicId"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop NOT NULL on \"cloudinaryPublicId\"",
+        "sql": "ALTER TABLE \"public\".\"audio\" ALTER COLUMN \"cloudinaryPublicId\" DROP NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"cloudinaryPublicId\" is nullable",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "audio",
+          "cloudinaryPublicId",
+          "YES"
+        ]
+      }
+    ]
+  }
+]

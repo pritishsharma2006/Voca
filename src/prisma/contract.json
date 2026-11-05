@@ -64,14 +64,14 @@
           "Audio": {
             "fields": {
               "audioRef": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
               "cloudinaryPublicId": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -88,6 +88,20 @@
                 "nullable": false,
                 "type": {
                   "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "storageKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "storageProvider": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
               },
@@ -144,6 +158,12 @@
                 },
                 "length": {
                   "column": "length"
+                },
+                "storageKey": {
+                  "column": "storageKey"
+                },
+                "storageProvider": {
+                  "column": "storageProvider"
                 },
                 "userId": {
                   "column": "userId"
@@ -1461,12 +1481,12 @@
                 "audioRef": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
-                  "nullable": false
+                  "nullable": true
                 },
                 "cloudinaryPublicId": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
-                  "nullable": false
+                  "nullable": true
                 },
                 "id": {
                   "codecId": "pg/int4@1",
@@ -1480,6 +1500,20 @@
                 "length": {
                   "codecId": "pg/int4@1",
                   "nativeType": "int4",
+                  "nullable": false
+                },
+                "storageKey": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "storageProvider": {
+                  "codecId": "pg/text@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": "cloudinary"
+                  },
+                  "nativeType": "text",
                   "nullable": false
                 },
                 "userId": {
@@ -2576,7 +2610,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "07e76c244a0632f7638f1e6813ed6805d583a3be797880398457770aa8389a20"
+    "storageHash": "3a4b9c716b8f92d7d5868bf2af473a86c9a2f2267538a1f023362d7a12c059c2"
   },
   "execution": {
     "executionHash": "d136d4f05e2e3d8f426c4d8f934b62a391c5734814ae570db0aeb3d8a367cdc0",

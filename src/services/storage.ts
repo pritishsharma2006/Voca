@@ -1,11 +1,12 @@
+
 import { randomUUID } from "node:crypto";
 import type { Readable } from "node:stream";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
-  PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export interface S3Sender {
@@ -43,6 +44,18 @@ export type SignedUrlFactory = (
   options: { expiresIn: number }
 ) => Promise<string>;
 
+export interface UploadObjectParams {
+  Bucket: string;
+  Key: string;
+  Body: Readable | Uint8Array;
+  ContentType: string;
+}
+
+export type UploadFactory = (
+  client: S3Sender,
+  params: UploadObjectParams
+) => Promise<void>;
+
 export class StorageError extends Error {
   constructor(
     message: string,
@@ -56,38 +69,49 @@ export class StorageError extends Error {
 
 export class R2AudioStorage implements AudioStorage {
   private readonly signUrl: SignedUrlFactory;
+  private readonly uploadObject: UploadFactory;
 
   constructor(
     private readonly sender: S3Sender,
     private readonly bucketName: string,
-    signUrlFactory?: SignedUrlFactory
+    signUrlFactory?: SignedUrlFactory,
+    uploadFactory?: UploadFactory
   ) {
     this.signUrl =
       signUrlFactory ??
       ((client, command, options) =>
         getSignedUrl(client as unknown as S3Client, command, options));
+
+    this.uploadObject =
+      uploadFactory ??
+      (async (client, params) => {
+        const upload = new Upload({
+          client: client as unknown as S3Client,
+          params,
+          queueSize: 2,
+          partSize: 5 * 1024 * 1024,
+          leavePartsOnError: false,
+        });
+
+        await upload.done();
+      });
   }
 
   async uploadAudio(input: AudioUpload): Promise<AudioUploadResult> {
     if (!input.body) {
-      throw new StorageError(
-        "Audio upload body is required",
-        "upload"
-      );
+      throw new StorageError("Audio upload body is required", "upload");
     }
 
     const contentType = this.normalizeAudioContentType(input.contentType);
     const key = this.createObjectKey();
 
     try {
-      await this.sender.send(
-        new PutObjectCommand({
-          Bucket: this.bucketName,
-          Key: key,
-          Body: input.body,
-          ContentType: contentType,
-        })
-      );
+      await this.uploadObject(this.sender, {
+        Bucket: this.bucketName,
+        Key: key,
+        Body: input.body,
+        ContentType: contentType,
+      });
 
       return { key, contentType };
     } catch (error) {
@@ -173,10 +197,7 @@ export class R2AudioStorage implements AudioStorage {
       /^audio\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
     if (!validKey.test(key)) {
-      throw new StorageError(
-        "Invalid R2 audio object key",
-        operation
-      );
+      throw new StorageError("Invalid R2 audio object key", operation);
     }
   }
 }
