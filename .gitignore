@@ -9,3 +9,13 @@ coverage/
 .cursor/
 .devin/
 voca-backup.sql
+
+# Local database verification scripts
+/add-audio-owner.sql
+/check-audio.sql
+/check-migration-tables.sql
+/verify-audio-owner.sql
+
+# Local testing artifacts
+/test-audio.mp3
+/voca-anonymity-audit.txt
