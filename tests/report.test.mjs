@@ -236,6 +236,7 @@ test("allows reporting anonymous public posts", async () => {
         id: 1,
         status: "published",
         visibility: "public",
+         isAnonymous: true,
     });
 
     const { app, token } = await createAuthenticatedApp();
@@ -622,6 +623,121 @@ test("returns 404 when fetching or deleting a nonexistent report", async () => {
         });
 
         assert.equal(deleteResponse.statusCode, 404);
+    } finally {
+        await app.close();
+    }
+});
+
+test("report read, update, and delete require authentication", async () => {
+    const app = await createApp();
+
+    try {
+        for (const method of ["GET", "PATCH", "DELETE"]) {
+            const response = await app.inject({
+                method,
+                url: "/reports/1",
+                payload: method === "PATCH"
+                    ? { status: "reviewed" }
+                    : undefined,
+            });
+
+            assert.equal(response.statusCode, 401);
+        }
+    } finally {
+        await app.close();
+    }
+});
+
+test("report routes reject invalid IDs for GET, PATCH, and DELETE", async () => {
+    const app = await createApp();
+
+    stubReportStatusUpdate({
+        user: { id: 7, role: "MODERATOR" },
+        report: null,
+    });
+
+    const token = app.jwt.sign({
+        userId: 7,
+        username: "test-user",
+    });
+
+    try {
+        const invalidIds = ["abc", "0", "-1", "1.5"];
+
+        for (const id of invalidIds) {
+            for (const method of ["GET", "PATCH", "DELETE"]) {
+                const response = await app.inject({
+                    method,
+                    url: `/reports/${id}`,
+                    headers: {
+                        authorization: `Bearer ${token}`,
+                    },
+                    payload: method === "PATCH"
+                        ? { status: "reviewed" }
+                        : undefined,
+                });
+
+                assert.equal(
+                    response.statusCode,
+                    400,
+                    `${method} /reports/${id} should return 400`
+                );
+            }
+        }
+    } finally {
+        await app.close();
+    }
+});
+
+test("rejects invalid report status values", async () => {
+    stubReportStatusUpdate({
+        user: { id: 7, role: "MODERATOR" },
+        report: {
+            id: 1,
+            postId: 5,
+            userId: 8,
+            reason: "Inappropriate content",
+            status: "pending",
+        },
+    });
+
+    const { app, token } = await createAuthenticatedApp();
+
+    try {
+        const invalidStatuses = ["invalid", "", 123, null];
+
+        for (const status of invalidStatuses) {
+            const response = await app.inject({
+                method: "PATCH",
+                url: "/reports/1",
+                headers: { authorization: `Bearer ${token}` },
+                payload: { status },
+            });
+
+            assert.equal(response.statusCode, 400);
+        }
+    } finally {
+        await app.close();
+    }
+});
+
+test("returns 404 when a moderator updates a nonexistent report", async () => {
+    stubReportStatusUpdate({
+        user: { id: 7, role: "MODERATOR" },
+        report: null,
+    });
+
+    const { app, token } = await createAuthenticatedApp();
+
+    try {
+        const response = await app.inject({
+            method: "PATCH",
+            url: "/reports/999",
+            headers: { authorization: `Bearer ${token}` },
+            payload: { status: "reviewed" },
+        });
+
+        assert.equal(response.statusCode, 404);
     } finally {
         await app.close();
     }

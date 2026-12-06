@@ -130,6 +130,7 @@ test("allows bookmarking anonymous public posts", async () => {
         id: 1,
         status: "published",
         visibility: "public",
+        isAnonymous: true,
     });
 
     const { app, token } = await createAuthenticatedApp();

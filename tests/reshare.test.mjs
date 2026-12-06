@@ -73,6 +73,43 @@ function stubReshareCreation(post) {
     return created;
 }
 
+function stubReshareRecords(reshare) {
+    let filters = {};
+    let deleted = false;
+
+    Object.defineProperty(db, "orm", {
+        configurable: true,
+        writable: true,
+        value: {
+            public: {
+                Reshare: {
+                    select() {
+                        return this;
+                    },
+                    where(query) {
+                        filters = query;
+                        return this;
+                    },
+                    async first() {
+                        if (!reshare) return null;
+
+                        return Object.entries(filters).every(
+                            ([key, value]) => reshare[key] === value
+                        ) ? reshare : null;
+                    },
+                    async delete() {
+                        deleted = true;
+                    },
+                },
+            },
+        },
+    });
+
+    return {
+        wasDeleted: () => deleted,
+    };
+}
+
 // Authentication tests
 
 test("reshare creation requires authentication", async () => {
@@ -130,6 +167,7 @@ test("allows resharing anonymous public posts", async () => {
         id: 1,
         status: "published",
         visibility: "public",
+        isAnonymous: true,
     });
 
     const { app, token } = await createAuthenticatedApp();
@@ -235,6 +273,141 @@ test("rejects invalid postId values", async () => {
             });
 
             assert.equal(response.statusCode, 400);
+        } finally {
+            await app.close();
+        }
+    }
+});
+
+// Reshare read and delete tests
+
+test("allows users to read their own reshare", async () => {
+    stubReshareRecords({
+        id: 1,
+        userId: 7,
+        postId: 10,
+    });
+
+    const { app, token } = await createAuthenticatedApp(7);
+
+    try {
+        const response = await app.inject({
+            method: "GET",
+            url: "/reshares/1",
+            headers: { authorization: `Bearer ${token}` },
+        });
+
+        assert.equal(response.statusCode, 200);
+        assert.equal(response.json().userId, 7);
+    } finally {
+        await app.close();
+    }
+});
+
+test("prevents users from reading another user's reshare", async () => {
+    stubReshareRecords({
+        id: 1,
+        userId: 8,
+        postId: 10,
+    });
+
+    const { app, token } = await createAuthenticatedApp(7);
+
+    try {
+        const response = await app.inject({
+            method: "GET",
+            url: "/reshares/1",
+            headers: { authorization: `Bearer ${token}` },
+        });
+
+        assert.equal(response.statusCode, 403);
+    } finally {
+        await app.close();
+    }
+});
+
+test("returns 404 when reading a nonexistent reshare", async () => {
+    stubReshareRecords(null);
+
+    const { app, token } = await createAuthenticatedApp(7);
+
+    try {
+        const response = await app.inject({
+            method: "GET",
+            url: "/reshares/999",
+            headers: { authorization: `Bearer ${token}` },
+        });
+
+        assert.equal(response.statusCode, 404);
+    } finally {
+        await app.close();
+    }
+});
+
+test("allows users to delete their own reshare", async () => {
+    const records = stubReshareRecords({
+        id: 1,
+        userId: 7,
+        postId: 10,
+    });
+
+    const { app, token } = await createAuthenticatedApp(7);
+
+    try {
+        const response = await app.inject({
+            method: "DELETE",
+            url: "/reshares/1",
+            headers: { authorization: `Bearer ${token}` },
+        });
+
+        assert.equal(response.statusCode, 204);
+        assert.equal(records.wasDeleted(), true);
+    } finally {
+        await app.close();
+    }
+});
+
+test("prevents users from deleting another user's reshare", async () => {
+    const records = stubReshareRecords({
+        id: 1,
+        userId: 8,
+        postId: 10,
+    });
+
+    const { app, token } = await createAuthenticatedApp(7);
+
+    try {
+        const response = await app.inject({
+            method: "DELETE",
+            url: "/reshares/1",
+            headers: { authorization: `Bearer ${token}` },
+        });
+
+        assert.equal(response.statusCode, 403);
+        assert.equal(records.wasDeleted(), false);
+    } finally {
+        await app.close();
+    }
+});
+
+test("rejects invalid reshare IDs for read and delete", async () => {
+    const invalidIds = ["abc", "0", "-1", "1.5"];
+
+    for (const id of invalidIds) {
+        const { app, token } = await createAuthenticatedApp(7);
+
+        try {
+            for (const method of ["GET", "DELETE"]) {
+                const response = await app.inject({
+                    method,
+                    url: `/reshares/${id}`,
+                    headers: {
+                        authorization: `Bearer ${token}`,
+                    },
+                });
+
+                assert.equal(response.statusCode, 400);
+            }
         } finally {
             await app.close();
         }
