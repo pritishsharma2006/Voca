@@ -41,9 +41,14 @@ export async function updateComment(
     userId: number,
     content: string
 ) {
-    return await db.orm.public.Comment
+    await db.orm.public.Comment
         .where({ id, userId })
         .update({ content });
+
+    return await db.orm.public.Comment
+        .select("id", "content", "userId", "postId")
+        .where({ id, userId })
+        .first();
 }
 
 export async function deleteComment(

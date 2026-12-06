@@ -25,9 +25,15 @@ export async function commentRoutes(app: FastifyInstance) {
             username: string;
         };
 
+        if (typeof content !== "string" || !content.trim()) {
+            return reply.code(400).send({
+                error: "Invalid comment content"
+            });
+        }
+
         try {
             const comment = await createComment(
-                content,
+                content.trim(),
                 userId,
                 postId
             );
@@ -113,6 +119,12 @@ export async function commentRoutes(app: FastifyInstance) {
             });
         }
 
+        if (typeof content !== "string" || !content.trim()) {
+            return reply.code(400).send({
+                error: "Invalid comment content"
+            });
+        }
+
         const existingComment = await getCommentById(id);
 
         if (!existingComment) {
@@ -128,7 +140,7 @@ export async function commentRoutes(app: FastifyInstance) {
             });
         }
 
-        const comment = await updateComment(id, userId, content);
+        const comment = await updateComment(id, userId, content.trim());
 
         if (!comment) {
             return reply.code(404).send({
