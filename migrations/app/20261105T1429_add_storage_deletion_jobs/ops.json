@@ -1,0 +1,80 @@
+[
+  {
+    "id": "table.storageDeletionJob",
+    "label": "Create table \"storageDeletionJob\"",
+    "summary": "Creates table \"storageDeletionJob\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "storageDeletionJob"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"storageDeletionJob\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"storageDeletionJob\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"storageDeletionJob\"",
+        "sql": "CREATE TABLE \"public\".\"storageDeletionJob\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"availableAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"cloudinaryPublicId\" text,\n  \"completedAt\" timestamptz,\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"lastError\" text,\n  \"lockedAt\" timestamptz,\n  \"lockedBy\" text,\n  \"status\" text DEFAULT 'PENDING' NOT NULL,\n  \"storageKey\" text,\n  \"storageProvider\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"storageDeletionJob\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"storageDeletionJob\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.storageDeletionJob.storageDeletionJob_status_availableAt_idx_98697328",
+    "label": "Create index \"storageDeletionJob_status_availableAt_idx_98697328\" on \"storageDeletionJob\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "storageDeletionJob_status_availableAt_idx_98697328",
+        "table": "storageDeletionJob"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"storageDeletionJob_status_availableAt_idx_98697328\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"storageDeletionJob_status_availableAt_idx_98697328\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"storageDeletionJob_status_availableAt_idx_98697328\"",
+        "sql": "CREATE INDEX \"storageDeletionJob_status_availableAt_idx_98697328\" ON \"public\".\"storageDeletionJob\" (\"status\", \"availableAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"storageDeletionJob_status_availableAt_idx_98697328\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"storageDeletionJob_status_availableAt_idx_98697328\""
+        ]
+      }
+    ]
+  }
+]

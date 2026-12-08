@@ -1,0 +1,9 @@
+{
+  "from": "a6ad4a907408e00bd18314699c16dad9d76f52bc255a908546ad7fcec9815f62",
+  "to": "a6ad4a907408e00bd18314699c16dad9d76f52bc255a908546ad7fcec9815f62",
+  "providedInvariants": [
+    "voca:post-listen-absent"
+  ],
+  "createdAt": "2026-12-08T11:48:26.137Z",
+  "migrationHash": "d2b3d683f1a2f475c13ede8f5ae8069c8d2ef11d752ef4ce84143fd18960c05f"
+}

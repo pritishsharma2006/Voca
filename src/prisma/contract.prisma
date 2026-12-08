@@ -179,3 +179,23 @@ model ModerationAction {
 
   createdAt    TimestamptzString @default(now())
 }
+
+model StorageDeletionJob {
+  id                 Int      @id @default(autoincrement())
+  storageProvider    String
+  storageKey         String?
+  cloudinaryPublicId String?
+
+  status             String   @default("PENDING")
+  attempts           Int      @default(0)
+  availableAt        TimestamptzString @default(now())
+
+  lockedAt           TimestamptzString?
+  lockedBy           String?
+
+  lastError          String?
+  createdAt          TimestamptzString @default(now())
+  completedAt        TimestamptzString?
+
+  @@index([status, availableAt])
+}

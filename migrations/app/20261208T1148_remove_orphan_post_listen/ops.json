@@ -1,0 +1,40 @@
+[
+  {
+    "id": "voca.remove_orphan_post_listen",
+    "label": "Remove the empty PostListen table left outside the contract",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Lock and verify PostListen is empty before dropping it",
+        "sql": "DO $remove_post_listen$\nBEGIN\n  IF to_regclass('public.\"postListen\"') IS NULL THEN\n    RETURN;\n  END IF;\n\n  PERFORM set_config('lock_timeout', '5s', true);\n  PERFORM set_config('row_security', 'off', true);\n  LOCK TABLE public.\"postListen\" IN ACCESS EXCLUSIVE MODE;\n\n  IF EXISTS (SELECT 1 FROM public.\"postListen\") THEN\n    RAISE EXCEPTION 'Refusing to drop public.\"postListen\": table is not empty';\n  END IF;\n\n  DROP TABLE public.\"postListen\" RESTRICT;\nEND;\n$remove_post_listen$;"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "Verify PostListen is absent",
+        "sql": "SELECT to_regclass('public.\"postListen\"') IS NULL AS ok"
+      }
+    ]
+  },
+  {
+    "id": "voca.verify_post_listen_absent",
+    "label": "Verify no listening analytics remain",
+    "operationClass": "data",
+    "invariantId": "voca:post-listen-absent",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Assert that the obsolete relation has been removed",
+        "sql": "DO $verify_post_listen$\nBEGIN\n  IF to_regclass('public.\"postListen\"') IS NOT NULL THEN\n    RAISE EXCEPTION 'Unexpected public.\"postListen\" after cleanup';\n  END IF;\nEND;\n$verify_post_listen$;"
+      }
+    ],
+    "postcheck": []
+  }
+]

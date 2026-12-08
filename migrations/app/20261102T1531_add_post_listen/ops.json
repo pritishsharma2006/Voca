@@ -1,0 +1,122 @@
+[
+  {
+    "id": "table.postListen",
+    "label": "Create table \"postListen\"",
+    "summary": "Creates table \"postListen\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "postListen"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"postListen\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"postListen\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"postListen\"",
+        "sql": "CREATE TABLE \"public\".\"postListen\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"id\" SERIAL NOT NULL,\n  \"listenedDuration\" int4 NOT NULL,\n  \"postId\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"postListen\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"postListen\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.postListen.postListen_postId_idx_a7a72715",
+    "label": "Create index \"postListen_postId_idx_a7a72715\" on \"postListen\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "postListen_postId_idx_a7a72715",
+        "table": "postListen"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"postListen_postId_idx_a7a72715\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"postListen_postId_idx_a7a72715\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"postListen_postId_idx_a7a72715\"",
+        "sql": "CREATE INDEX \"postListen_postId_idx_a7a72715\" ON \"public\".\"postListen\" (\"postId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"postListen_postId_idx_a7a72715\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"postListen_postId_idx_a7a72715\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.postListen.postListen_postId_fkey",
+    "label": "Add foreign key \"postListen_postId_fkey\" on \"postListen\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "postListen_postId_fkey",
+        "table": "postListen"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"postListen_postId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "postListen_postId_fkey",
+          "public",
+          "\"public\".\"postListen\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"postListen_postId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"postListen\"\nADD CONSTRAINT \"postListen_postId_fkey\"\nFOREIGN KEY (\"postId\")\nREFERENCES \"public\".\"post\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"postListen_postId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "postListen_postId_fkey",
+          "public",
+          "\"public\".\"postListen\""
+        ]
+      }
+    ]
+  }
+]
