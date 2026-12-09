@@ -1,14 +1,12 @@
 
 import type { FastifyInstance } from "fastify";
 import { PassThrough } from "node:stream";
-import cloudinary from "../config/cloudinary.js";
 import {
   createAudio,
   getAudioById,
   getPublicAudioById,
   getDraftAudios,
-  isAudioAttachedToPost,
-  deleteAudio,
+  enqueueAudioDeletion,
 } from "../data/audio.js";
 import { authenticate } from "../plugins/authenticate.js";
 import { audioStorage } from "../services/audio-storage-instance.js";
@@ -238,7 +236,7 @@ export async function audioRoutes(app: FastifyInstance) {
     }
   );
 
-  // DELETE — audio owner only; remove asset from its storage provider
+    // DELETE — audio owner only; enqueue storage deletion
   app.delete<{ Params: { id: string } }>(
     "/audio/:id",
     { preHandler: authenticate },
@@ -249,83 +247,50 @@ export async function audioRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: "Bad Request" });
       }
 
+      const { userId } = request.user as AuthenticatedUser;
+
       const audio = await getAudioById(id);
 
       if (!audio) {
         return reply.code(404).send({ error: "Audio Not Found" });
       }
 
-      const { userId } = request.user as AuthenticatedUser;
-
       if (audio.userId !== userId) {
         return reply.code(403).send({ error: "Forbidden" });
       }
 
-      const attachedToPost = await isAudioAttachedToPost(id);
-
-      if (attachedToPost) {
-        return reply.code(409).send({
-          error: "Cannot delete audio attached to a post",
-        });
-      }
-
       try {
-        if (audio.storageProvider === "r2") {
-          if (!audio.storageKey) {
-            return reply.code(409).send({
-              error: "Cannot delete audio: R2 storage key is missing",
-            });
-          }
+        const result = await enqueueAudioDeletion(id, userId);
 
-          await audioStorage.deleteAudio(audio.storageKey);
-        } else {
-          if (!audio.cloudinaryPublicId) {
-            return reply.code(409).send({
-              error: "Cannot delete audio: Cloudinary public ID is missing",
-            });
-          }
-
-          const result = await cloudinary.uploader.destroy(
-            audio.cloudinaryPublicId,
-            { resource_type: "video" }
-          );
-
-          if (result.result !== "ok" && result.result !== "not found") {
-            request.log.error(
-              { result, audioId: id },
-              "Cloudinary asset deletion failed"
-            );
-
-            return reply.code(502).send({
-              error: "Failed to delete audio from storage",
-            });
-          }
+        if (result.status === "NOT_FOUND") {
+          return reply.code(404).send({ error: "Audio Not Found" });
         }
-      } catch (error) {
-        request.log.error(
-          { error, audioId: id },
-          "Audio asset deletion failed"
-        );
 
-        return reply.code(502).send({
-          error: "Failed to delete audio from storage",
+        if (result.status === "ATTACHED") {
+          return reply.code(409).send({
+            error: "Cannot delete audio attached to a post",
+          });
+        }
+
+        if (result.status === "INVALID_STORAGE_REFERENCE") {
+          return reply.code(409).send({
+            error: "Cannot delete audio: storage reference is missing",
+          });
+        }
+
+        return reply.code(202).send({
+          message: "Audio deletion queued",
         });
-      }
-
-      try {
-        await deleteAudio(id);
       } catch (error) {
         request.log.error(
           { error, audioId: id },
-          "Audio asset deleted but database deletion failed"
+          "Failed to enqueue audio deletion"
         );
 
         return reply.code(500).send({
-          error: "Audio storage was deleted, but database cleanup failed",
+          error: "Failed to queue audio deletion",
         });
       }
-
-      return reply.code(204).send();
     }
   );
 }
