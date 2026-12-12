@@ -6,7 +6,7 @@ import { db } from "../src/prisma/db.ts";
 import authPlugin from "../src/plugins/auth.ts";
 import { audioRoutes } from "../src/routes/audio.ts";
 
-process.env.JWT_SECRET ??= "audio-drafts-test-secret";
+import "./helpers/jwt-secret.mjs";
 
 const originalOrm = Object.getOwnPropertyDescriptor(db, "orm");
 

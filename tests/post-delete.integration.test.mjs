@@ -8,12 +8,20 @@ import { db } from "../src/prisma/db.ts";
 test("PostgreSQL rolls back a deletion when the transaction fails", async () => {
   const databaseUrl = process.env.DATABASE_URL;
 
-  assert.ok(databaseUrl, "DATABASE_URL must be set");
-  assert.equal(
-    new URL(databaseUrl).pathname,
-    "/voca_test",
-    "Refusing to run against anything except voca_test",
-  );
+assert.ok(databaseUrl, "DATABASE_URL must be set");
+
+const parsedUrl = new URL(databaseUrl);
+
+assert.ok(
+    ["localhost", "127.0.0.1"].includes(parsedUrl.hostname),
+    "Refusing to run against a non-local database",
+);
+
+assert.equal(
+    parsedUrl.pathname,
+    "/voca_outbox_test",
+    "Refusing to run against anything except voca_outbox_test",
+);
 
   const user = await db.orm.public.User.create({
     username: "rollback_test_user",
@@ -64,12 +72,20 @@ test("PostgreSQL rolls back a deletion when the transaction fails", async () => 
 test("deletePost rolls back when dependent-record deletion fails", async () => {
   const databaseUrl = process.env.DATABASE_URL;
 
-  assert.ok(databaseUrl, "DATABASE_URL must be set");
-  assert.equal(
-    new URL(databaseUrl).pathname,
-    "/voca_test",
-    "Refusing to run against anything except voca_test",
-  );
+assert.ok(databaseUrl, "DATABASE_URL must be set");
+
+const parsedUrl = new URL(databaseUrl);
+
+assert.ok(
+    ["localhost", "127.0.0.1"].includes(parsedUrl.hostname),
+    "Refusing to run against a non-local database",
+);
+
+assert.equal(
+    parsedUrl.pathname,
+    "/voca_outbox_test",
+    "Refusing to run against anything except voca_outbox_test",
+);
 
   const user = await db.orm.public.User.create({
     username: `delete_rollback_${Date.now()}`,

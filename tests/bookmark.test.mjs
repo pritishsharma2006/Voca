@@ -6,7 +6,7 @@ import authPlugin from "../src/plugins/auth.ts";
 import { bookmarkRoutes } from "../src/routes/bookmark.ts";
 import { db } from "../src/prisma/db.ts";
 
-process.env.JWT_SECRET ??= "bookmark-test-secret";
+import "./helpers/jwt-secret.mjs";
 
 const originalOrm = Object.getOwnPropertyDescriptor(db, "orm");
 

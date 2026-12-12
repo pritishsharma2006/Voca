@@ -6,7 +6,7 @@ import { db } from "../src/prisma/db.ts";
 import { userRoutes } from "../src/routes/user.ts";
 import authPlugin from "../src/plugins/auth.ts";
 
-process.env.JWT_SECRET ??= "follow-test-secret";
+import "./helpers/jwt-secret.mjs";
 
 const originalOrm = Object.getOwnPropertyDescriptor(db, "orm");
 

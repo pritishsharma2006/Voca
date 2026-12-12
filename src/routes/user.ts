@@ -9,6 +9,13 @@ import {
     getFollowing
 } from "../data/follow.js";
 import { authenticate } from "../plugins/authenticate.js";
+import {
+    validateUsername,
+    isRequestObject
+} from "../utils/auth-validation.js";
+import {
+    isUniqueConstraintViolation
+} from "../utils/database-errors.js";
 
 export async function userRoutes(app: FastifyInstance) {
 
@@ -63,46 +70,54 @@ export async function userRoutes(app: FastifyInstance) {
     // we can create a user using /auth/register route
 
 
-    // UPDATE PROFILE
-    app.patch<{
-        Params: { id: string };
-        Body: { username: string };
-    }>("/users/:id", {
-        preHandler: authenticate
-    }, async (request, reply) => {
+// UPDATE PROFILE
+app.patch<{
+    Params: { id: string };
+    Body: { username: string };
+}>("/users/:id", {
+    preHandler: authenticate
+}, async (request, reply) => {
 
-        const id = Number(request.params.id);
-        const { username } = request.body;
+    const id = Number(request.params.id);
 
-        if (
-            typeof username !== "string" ||
-            username.trim().length === 0 ||
-            username.trim().length > 30
-        ) {
-            return reply.code(400).send({
-                error: "Invalid username"
-            });
-        }
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return reply.code(400).send({
+            error: "Bad Request"
+        });
+    }
 
-        const { userId } = request.user as {
-            userId: number;
-            username: string;
-        };
+    const { userId } = request.user as {
+        userId: number;
+        username: string;
+    };
 
-        if (!Number.isSafeInteger(id) || id <= 0) {
-            return reply.code(400).send({
-                error: "Bad Request"
-            });
-        }
+    if (id !== userId) {
+        return reply.code(403).send({
+            error: "Forbidden",
+            message: "You can only update your own profile"
+        });
+    }
 
-        if (id !== userId) {
-            return reply.code(403).send({
-                error: "Forbidden",
-                message: "You can only update your own profile"
-            });
-        }
+    if (!isRequestObject(request.body)) {
+        return reply.code(400).send({
+            error: "Invalid request body"
+        });
+    }
 
-        const user = await updateUser(id, username.trim());
+    const username = validateUsername(
+        request.body.username
+    );
+
+    if (!username) {
+        return reply.code(400).send({
+            error: "Invalid username",
+            message:
+                "Username must contain 3-30 letters, numbers or underscores"
+        });
+    }
+
+    try {
+        const user = await updateUser(id, username);
 
         if (!user) {
             return reply.code(404).send({
@@ -111,8 +126,23 @@ export async function userRoutes(app: FastifyInstance) {
         }
 
         return reply.code(200).send(user);
-    });
 
+    } catch (error) {
+
+        if (
+            isUniqueConstraintViolation(
+                error,
+                "user_username_key"
+            )
+        ) {
+            return reply.code(409).send({
+                error: "Username already exists"
+            });
+        }
+
+        throw error;
+    }
+});
 
     // DELETE ACCOUNT
     // DELETE ACCOUNT - TEMPORARILY DISABLED

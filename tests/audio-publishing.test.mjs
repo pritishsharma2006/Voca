@@ -7,7 +7,7 @@ import authPlugin from "../src/plugins/auth.ts";
 import { audioRoutes } from "../src/routes/audio.ts";
 import { postRoutes } from "../src/routes/post.ts";
 
-process.env.JWT_SECRET ??= "audio-publishing-test-secret";
+import "./helpers/jwt-secret.mjs";
 
 const originalOrm = Object.getOwnPropertyDescriptor(db, "orm");
 

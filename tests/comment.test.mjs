@@ -5,7 +5,7 @@ import authPlugin from "../src/plugins/auth.ts";
 import { commentRoutes } from "../src/routes/comment.ts";
 import { db } from "../src/prisma/db.ts";
 
-process.env.JWT_SECRET ??= "comment-test-secret";
+import "./helpers/jwt-secret.mjs";
 
 const originalOrm = Object.getOwnPropertyDescriptor(db, "orm");
 
