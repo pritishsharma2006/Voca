@@ -1,5 +1,8 @@
 import { Queue } from "bullmq";
 import { redisPublisherConnection } from "../config/redis.js";
+import {
+    STORAGE_DELETION_MAX_ATTEMPTS
+} from "../config/storage-deletion.js";
 
 export const STORAGE_DELETION_QUEUE = "storage-deletion";
 
@@ -15,7 +18,7 @@ export const storageDeletionQueue =
     {
       connection: redisPublisherConnection,
       defaultJobOptions: {
-        attempts: 8,
+        attempts: STORAGE_DELETION_MAX_ATTEMPTS,
         backoff: {
           type: "exponential",
           delay: 5000,

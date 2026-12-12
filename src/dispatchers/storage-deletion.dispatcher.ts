@@ -3,6 +3,13 @@ import { pgPool } from "../config/postgres.js";
 import { redisPublisherConnection } from "../config/redis.js";
 import { storageDeletionQueue } from "../queues/storage-deletion.queue.js";
 import { setTimeout as sleep } from "node:timers/promises";
+import {
+    reconcileStorageDeletionJobs
+} from "../reconcilers/storage-deletion.reconciler.js";
+
+import {
+    RECONCILIATION_INTERVAL_MS
+} from "../config/storage-deletion.js";
 
 const BATCH_SIZE = 10;
 const POLL_INTERVAL_MS = 2000;
@@ -145,9 +152,40 @@ export async function dispatchBatch(): Promise<number> {
 export async function runDispatcher(
     signal: AbortSignal
 ): Promise<void> {
+
     console.log("Storage deletion dispatcher started");
 
+    let nextReconciliationAt = 0;
+
     while (!signal.aborted) {
+
+        if (Date.now() >= nextReconciliationAt) {
+
+            try {
+                const reconciledCount =
+                    await reconcileStorageDeletionJobs();
+
+                if (reconciledCount > 0) {
+                    console.log(
+                        `Reconciled ${reconciledCount} storage deletion jobs`
+                    );
+                }
+
+            } catch (error) {
+                console.error(
+                    "Reconciliation cycle failed:",
+                    error
+                );
+            } finally {
+                nextReconciliationAt =
+                    Date.now() + RECONCILIATION_INTERVAL_MS;
+            }
+        }
+
+        if (signal.aborted) {
+            break;
+        }
+
         try {
             const claimedCount = await dispatchBatch();
 
@@ -156,8 +194,12 @@ export async function runDispatcher(
                     `Claimed ${claimedCount} storage deletion jobs`
                 );
             }
+
         } catch (error) {
-            console.error("Dispatcher cycle failed:", error);
+            console.error(
+                "Dispatcher cycle failed:",
+                error
+            );
         }
 
         if (signal.aborted) {
@@ -165,7 +207,11 @@ export async function runDispatcher(
         }
 
         try {
-            await sleep(POLL_INTERVAL_MS, undefined, { signal });
+            await sleep(
+                POLL_INTERVAL_MS,
+                undefined,
+                { signal }
+            );
         } catch (error) {
             if (!signal.aborted) {
                 throw error;

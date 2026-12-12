@@ -11,7 +11,8 @@
     "test": "tsx --test src/services/storage.test.ts",
     "postinstall": "prisma skills sync || exit 0",
     "contract:emit": "prisma contract emit",
-    "dispatcher:storage": "tsx src/dispatchers/storage-deletion.main.ts"
+    "dispatcher:storage": "tsx src/dispatchers/storage-deletion.main.ts",
+    "worker:storage": "tsx src/workers/storage-deletion.main.ts"
   },
   "keywords": [],
   "author": "",
