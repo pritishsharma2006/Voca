@@ -19,3 +19,10 @@ voca-backup.sql
 # Local testing artifacts
 /test-audio.mp3
 /voca-anonymity-audit.txt
+
+# Local Postman workspace and generated resources
+/.postman/
+/postman/collections/
+/postman/globals/
+/postman/environments/
+/postman/*.local.postman_environment.json
