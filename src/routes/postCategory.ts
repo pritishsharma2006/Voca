@@ -2,13 +2,14 @@ import type { FastifyInstance } from "fastify";
 import {
   createPostCategory,
   getPostCategory,
+  getPublicPostCategory,
   deletePostCategory,
 } from "../data/postCategory.js";
 import { getPostByIdForOwnershipCheck } from "../data/post.js";
 import { authenticate } from "../plugins/authenticate.js";
 
 export async function postCategoryRoutes(app: FastifyInstance) {
-  // Add category to post — owner only
+  // Add category to post - owner only
   app.post("/post-categories", {
     preHandler: authenticate,
   }, async (request, reply) => {
@@ -34,19 +35,26 @@ export async function postCategoryRoutes(app: FastifyInstance) {
     const post = await getPostByIdForOwnershipCheck(postId);
 
     if (!post) {
-      return reply.code(404).send({ error: "Post not found" });
+      return reply.code(404).send({
+        error: "Post not found",
+      });
     }
 
     if (post.userId !== userId) {
-      return reply.code(403).send({ error: "Forbidden" });
+      return reply.code(403).send({
+        error: "Forbidden",
+      });
     }
 
-    const relation = await createPostCategory(postId, categoryId);
+    const relation = await createPostCategory(
+      postId,
+      categoryId
+    );
 
     return reply.code(201).send(relation);
   });
 
-  // Get post-category relationship — public
+  // Get relationship - published public posts only
   app.get("/post-categories/:postId/:categoryId", async (request, reply) => {
     const { postId, categoryId } = request.params as {
       postId: string;
@@ -65,7 +73,10 @@ export async function postCategoryRoutes(app: FastifyInstance) {
       });
     }
 
-    const relation = await getPostCategory(parsedPostId, parsedCategoryId);
+    const relation = await getPublicPostCategory(
+      parsedPostId,
+      parsedCategoryId
+    );
 
     if (!relation) {
       return reply.code(404).send({
@@ -76,7 +87,7 @@ export async function postCategoryRoutes(app: FastifyInstance) {
     return reply.code(200).send(relation);
   });
 
-  // Remove category from post — owner only
+  // Remove category from post - owner only
   app.delete("/post-categories/:postId/:categoryId", {
     preHandler: authenticate,
   }, async (request, reply) => {
@@ -111,7 +122,9 @@ export async function postCategoryRoutes(app: FastifyInstance) {
     }
 
     if (post.userId !== userId) {
-      return reply.code(403).send({ error: "Forbidden" });
+      return reply.code(403).send({
+        error: "Forbidden",
+      });
     }
 
     const existing = await getPostCategory(
@@ -125,7 +138,10 @@ export async function postCategoryRoutes(app: FastifyInstance) {
       });
     }
 
-    await deletePostCategory(parsedPostId, parsedCategoryId);
+    await deletePostCategory(
+      parsedPostId,
+      parsedCategoryId
+    );
 
     return reply.code(204).send();
   });

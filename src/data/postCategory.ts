@@ -1,4 +1,5 @@
 import { db } from "../prisma/db.js";
+import { pgPool } from "../config/postgres.js";
 
 export async function createPostCategory(
   postId: number,
@@ -18,6 +19,32 @@ export async function getPostCategory(
     .select("postId", "categoryId")
     .where({ postId, categoryId })
     .first();
+}
+
+export async function getPublicPostCategory(
+  postId: number,
+  categoryId: number
+) {
+  const result = await pgPool.query<{
+    postId: number;
+    categoryId: number;
+  }>(
+    `
+      SELECT
+        pc."postId",
+        pc."categoryId"
+      FROM public."postCategory" AS pc
+      INNER JOIN public.post AS p
+        ON p.id = pc."postId"
+      WHERE pc."postId" = $1
+        AND pc."categoryId" = $2
+        AND p.status = 'published'
+        AND p.visibility = 'public'
+    `,
+    [postId, categoryId]
+  );
+
+  return result.rows[0] ?? null;
 }
 
 export async function deletePostCategory(

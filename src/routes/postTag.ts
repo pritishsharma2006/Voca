@@ -2,13 +2,14 @@ import type { FastifyInstance } from "fastify";
 import {
   createPostTag,
   getPostTag,
+  getPublicPostTag,
   deletePostTag,
 } from "../data/postTag.js";
 import { getPostByIdForOwnershipCheck } from "../data/post.js";
 import { authenticate } from "../plugins/authenticate.js";
 
 export async function postTagRoutes(app: FastifyInstance) {
-  // Add tag to post — owner only
+  // Add tag to post - owner only
   app.post("/post-tags", {
     preHandler: authenticate,
   }, async (request, reply) => {
@@ -34,19 +35,26 @@ export async function postTagRoutes(app: FastifyInstance) {
     const post = await getPostByIdForOwnershipCheck(postId);
 
     if (!post) {
-      return reply.code(404).send({ error: "Post not found" });
+      return reply.code(404).send({
+        error: "Post not found",
+      });
     }
 
     if (post.userId !== userId) {
-      return reply.code(403).send({ error: "Forbidden" });
+      return reply.code(403).send({
+        error: "Forbidden",
+      });
     }
 
-    const relation = await createPostTag(postId, tagId);
+    const relation = await createPostTag(
+      postId,
+      tagId
+    );
 
     return reply.code(201).send(relation);
   });
 
-  // Get post-tag relationship — public
+  // Get relationship - published public posts only
   app.get("/post-tags/:postId/:tagId", async (request, reply) => {
     const { postId, tagId } = request.params as {
       postId: string;
@@ -65,7 +73,10 @@ export async function postTagRoutes(app: FastifyInstance) {
       });
     }
 
-    const relation = await getPostTag(parsedPostId, parsedTagId);
+    const relation = await getPublicPostTag(
+      parsedPostId,
+      parsedTagId
+    );
 
     if (!relation) {
       return reply.code(404).send({
@@ -76,7 +87,7 @@ export async function postTagRoutes(app: FastifyInstance) {
     return reply.code(200).send(relation);
   });
 
-  // Remove tag from post — owner only
+  // Remove tag from post - owner only
   app.delete("/post-tags/:postId/:tagId", {
     preHandler: authenticate,
   }, async (request, reply) => {
@@ -105,14 +116,21 @@ export async function postTagRoutes(app: FastifyInstance) {
     const post = await getPostByIdForOwnershipCheck(parsedPostId);
 
     if (!post) {
-      return reply.code(404).send({ error: "Post not found" });
+      return reply.code(404).send({
+        error: "Post not found",
+      });
     }
 
     if (post.userId !== userId) {
-      return reply.code(403).send({ error: "Forbidden" });
+      return reply.code(403).send({
+        error: "Forbidden",
+      });
     }
 
-    const existing = await getPostTag(parsedPostId, parsedTagId);
+    const existing = await getPostTag(
+      parsedPostId,
+      parsedTagId
+    );
 
     if (!existing) {
       return reply.code(404).send({
@@ -120,7 +138,10 @@ export async function postTagRoutes(app: FastifyInstance) {
       });
     }
 
-    await deletePostTag(parsedPostId, parsedTagId);
+    await deletePostTag(
+      parsedPostId,
+      parsedTagId
+    );
 
     return reply.code(204).send();
   });
