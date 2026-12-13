@@ -3,6 +3,7 @@ import { afterEach, test } from "node:test";
 import Fastify from "fastify";
 
 import { db } from "../src/prisma/db.ts";
+import { pgPool } from "../src/config/postgres.ts";
 import authPlugin from "../src/plugins/auth.ts";
 import { audioRoutes } from "../src/routes/audio.ts";
 import { postRoutes } from "../src/routes/post.ts";
@@ -10,6 +11,7 @@ import { postRoutes } from "../src/routes/post.ts";
 import "./helpers/jwt-secret.mjs";
 
 const originalOrm = Object.getOwnPropertyDescriptor(db, "orm");
+const originalQuery = pgPool.query;
 
 afterEach(() => {
   if (originalOrm) {
@@ -17,6 +19,8 @@ afterEach(() => {
   } else {
     delete db.orm;
   }
+
+  pgPool.query = originalQuery;
 });
 
 test("audio moves from draft to attached post and cannot be published twice", async () => {
@@ -31,6 +35,28 @@ test("audio moves from draft to attached post and cannot be published twice", as
   ];
 
   const posts = [];
+  pgPool.query = async (sql, params) => {
+    assert.match(sql, /NOT EXISTS/i);
+    assert.deepEqual(params, [7]);
+
+    const [userId] = params;
+
+    const rows = audios
+      .filter((audio) =>
+        audio.userId === userId &&
+        !posts.some((post) => post.audioId === audio.id)
+      )
+      .map(({ id, audioRef, length }) => ({
+        id,
+        audioRef,
+        length,
+      }));
+
+    return {
+      rows,
+      rowCount: rows.length,
+    };
+  };
 
   Object.defineProperty(db, "orm", {
     configurable: true,

@@ -1,4 +1,5 @@
 import { db } from "../prisma/db.js";
+import { pgPool } from "../config/postgres.js";
 
 export async function createComment(
     content: string,
@@ -37,27 +38,28 @@ export async function getCommentById(id: number) {
 }
 
 export async function getPublicCommentById(id: number) {
-    const comment = await getCommentById(id);
+    const result = await pgPool.query<{
+        id: number;
+        content: string;
+        userId: number;
+        postId: number;
+    }>(
+        `SELECT
+            c.id,
+            c.content,
+            c."userId",
+            c."postId"
+         FROM public.comment AS c
+         INNER JOIN public.post AS p
+            ON p.id = c."postId"
+         WHERE c.id = $1
+           AND p.status = 'published'
+           AND p.visibility = 'public'
+           AND p."isAnonymous" = false`,
+        [id]
+    );
 
-    if (!comment) {
-        return null;
-    }
-
-    const post = await db.orm.public.Post
-        .select("id", "status", "visibility", "isAnonymous")
-        .where({ id: comment.postId })
-        .first();
-
-    if (
-        !post ||
-        post.status !== "published" ||
-        post.visibility !== "public" ||
-        post.isAnonymous
-    ) {
-        return null;
-    }
-
-    return comment;
+    return result.rows[0] ?? null;
 }
 
 export async function updateComment(

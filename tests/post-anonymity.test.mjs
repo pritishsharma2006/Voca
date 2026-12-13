@@ -506,6 +506,8 @@ function stubFeedPosts() {
 
   let filters = {};
 
+  const authorQueries = [];
+
   Object.defineProperty(db, "orm", {
     configurable: true,
     writable: true,
@@ -515,19 +517,24 @@ function stubFeedPosts() {
           select() {
             return this;
           },
+
           where(value) {
             filters = value;
             return this;
           },
+
           limit() {
             return this;
           },
+
           offset() {
             return this;
           },
+
           orderBy() {
             return this;
           },
+
           async all() {
             return posts.filter((post) =>
               Object.entries(filters).every(
@@ -536,20 +543,47 @@ function stubFeedPosts() {
             );
           },
         },
+
         User: {
-          select() {
+          select(...fields) {
+            assert.deepEqual(fields, ["id", "username"]);
             return this;
           },
-          where() {
+
+          where(predicate) {
+            predicate({
+              id: {
+                in(ids) {
+                  assert.deepEqual(ids, [7]);
+                  authorQueries.push([...ids]);
+                  return true;
+                },
+              },
+            });
+
             return this;
           },
+
+          async all() {
+            return [
+              {
+                id: 7,
+                username: "test-user",
+              },
+            ];
+          },
+
           async first() {
-            return { id: 7, username: "test-user" };
+            assert.fail(
+              "Feed must use batch author retrieval"
+            );
           },
         },
       },
     },
   });
+
+  return { authorQueries };
 }
 
 test("guest feed returns anonymous posts only", async () => {

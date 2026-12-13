@@ -1,0 +1,80 @@
+[
+  {
+    "id": "index.follow.follow_followingId_id_idx_15ba9548",
+    "label": "Create index \"follow_followingId_id_idx_15ba9548\" on \"follow\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "follow_followingId_id_idx_15ba9548",
+        "table": "follow"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"follow_followingId_id_idx_15ba9548\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"follow_followingId_id_idx_15ba9548\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"follow_followingId_id_idx_15ba9548\"",
+        "sql": "CREATE INDEX \"follow_followingId_id_idx_15ba9548\" ON \"public\".\"follow\" (\"followingId\", \"id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"follow_followingId_id_idx_15ba9548\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"follow_followingId_id_idx_15ba9548\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.post.post_status_visibility_createdAt_idx_fc8dc8a1",
+    "label": "Create index \"post_status_visibility_createdAt_idx_fc8dc8a1\" on \"post\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "post_status_visibility_createdAt_idx_fc8dc8a1",
+        "table": "post"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"post_status_visibility_createdAt_idx_fc8dc8a1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"post_status_visibility_createdAt_idx_fc8dc8a1\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"post_status_visibility_createdAt_idx_fc8dc8a1\"",
+        "sql": "CREATE INDEX \"post_status_visibility_createdAt_idx_fc8dc8a1\" ON \"public\".\"post\" (\"status\", \"visibility\", \"createdAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"post_status_visibility_createdAt_idx_fc8dc8a1\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"post_status_visibility_createdAt_idx_fc8dc8a1\""
+        ]
+      }
+    ]
+  }
+]

@@ -1,4 +1,3 @@
-
 import { db } from "../prisma/db.js";
 import { pgPool } from "../config/postgres.js";
 
@@ -38,49 +37,49 @@ export async function getAudioById(id: number) {
 }
 
 export async function getPublicAudioById(id: number) {
-  const post = await db.orm.public.Post
-    .select("id")
-    .where({
-      audioId: id,
-      status: "published",
-      visibility: "public",
-    })
-    .first();
+  const result = await pgPool.query<{
+    id: number;
+    audioRef: string | null;
+    storageProvider: string;
+    storageKey: string | null;
+    length: number;
+  }>(
+    `SELECT
+        a.id,
+        a."audioRef",
+        a."storageProvider",
+        a."storageKey",
+        a.length
+     FROM public.audio AS a
+     INNER JOIN public.post AS p
+        ON p."audioId" = a.id
+     WHERE a.id = $1
+       AND p.status = 'published'
+       AND p.visibility = 'public'`,
+    [id]
+  );
 
-  if (!post) {
-    return null;
-  }
-
-  return await db.orm.public.Audio
-    .select(
-      "id",
-      "audioRef",
-      "storageProvider",
-      "storageKey",
-      "length"
-    )
-    .where({ id })
-    .first();
+  return result.rows[0] ?? null;
 }
 
 export async function getDraftAudios(userId: number) {
-  const audios = await db.orm.public.Audio
-    .select("id", "audioRef", "length")
-    .where({ userId })
-    .all();
-
-  const drafts = await Promise.all(
-    audios.map(async (audio) => {
-      const post = await db.orm.public.Post
-        .select("id")
-        .where({ audioId: audio.id })
-        .first();
-
-      return post ? null : audio;
-    })
+  const result = await pgPool.query<{
+    id: number;
+    audioRef: string | null;
+    length: number;
+  }>(
+    `SELECT a.id, a."audioRef", a.length
+     FROM public.audio AS a
+     WHERE a."userId" = $1
+       AND NOT EXISTS (
+           SELECT 1
+           FROM public.post AS p
+           WHERE p."audioId" = a.id
+       )`,
+    [userId]
   );
 
-  return drafts.filter((audio) => audio !== null);
+  return result.rows;
 }
 
 export async function isAudioAttachedToPost(audioId: number) {
@@ -158,7 +157,6 @@ export async function enqueueAudioDeletion(
       return { status: "INVALID_STORAGE_REFERENCE" as const };
     }
 
-
     // creates a persistent deletion job in PostgreSQL.
     await client.query(
       `INSERT INTO public."storageDeletionJob"
@@ -171,8 +169,7 @@ export async function enqueueAudioDeletion(
       ]
     );
 
-
-    //Delete the audio record
+    // Delete the audio record
     const deletion = await client.query(
       `DELETE FROM public."audio"
        WHERE id = $1 AND "userId" = $2`,

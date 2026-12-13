@@ -31,20 +31,34 @@ const posts = [
 ];
 
 function stubTagFeed(tagExists = true) {
+  const authorQueries = [];
+
   Object.defineProperty(db, "orm", {
     configurable: true,
     writable: true,
     value: {
       public: {
         Tag: {
-          select() { return this; },
-          where() { return this; },
+          select() {
+            return this;
+          },
+
+          where() {
+            return this;
+          },
+
           async first() {
-            return tagExists ? { id: 1, name: "Technology" } : null;
+            return tagExists
+              ? { id: 1, name: "Technology" }
+              : null;
           },
         },
+
         Post: {
-          select() { return this; },
+          select() {
+            return this;
+          },
+
           where(filter) {
             if (typeof filter === "function") {
               this.tagMatches = filter({
@@ -61,30 +75,73 @@ function stubTagFeed(tagExists = true) {
             } else {
               this.filters = filter;
             }
+
             return this;
           },
-          limit() { return this; },
-          offset() { return this; },
-          orderBy() { return this; },
+
+          limit() {
+            return this;
+          },
+
+          offset() {
+            return this;
+          },
+
+          orderBy() {
+            return this;
+          },
+
           async all() {
-            return posts.filter((post) =>
-              this.tagMatches &&
-              Object.entries(this.filters).every(
-                ([key, value]) => post[key] === value
-              )
+            return posts.filter(
+              (post) =>
+                this.tagMatches &&
+                Object.entries(this.filters).every(
+                  ([key, value]) => post[key] === value
+                )
             );
           },
         },
+
         User: {
-          select() { return this; },
-          where() { return this; },
+          select(...fields) {
+            assert.deepEqual(fields, ["id", "username"]);
+            return this;
+          },
+
+          where(predicate) {
+            predicate({
+              id: {
+                in(ids) {
+                  assert.deepEqual(ids, [7]);
+                  authorQueries.push([...ids]);
+                  return true;
+                },
+              },
+            });
+
+            return this;
+          },
+
+          async all() {
+            return [
+              {
+                id: 7,
+                username: "test-user",
+              },
+            ];
+          },
+
           async first() {
-            return { id: 7, username: "test-user" };
+            assert.fail(
+              "Tag feed must use batch author retrieval"
+            );
           },
         },
       },
     },
   });
+
+  return { authorQueries };
 }
 
 async function createApp() {

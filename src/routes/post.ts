@@ -1,4 +1,3 @@
-
 import type { FastifyInstance } from "fastify";
 import {
   createPost,
@@ -9,6 +8,7 @@ import {
   getPostsByCategory,
   getPostsByTag,
   getPublicPostAuthor,
+  getPublicPostAuthors,
   updatePost,
   deletePost,
 } from "../data/post.js";
@@ -35,6 +35,43 @@ export async function postRoutes(app: FastifyInstance) {
         ? { id: author.id, username: author.username }
         : null,
     };
+  }
+
+  async function toPublicPosts<
+      T extends { userId: number; isAnonymous: boolean }
+  >(posts: T[]) {
+      const authorIds = [
+          ...new Set(
+              posts
+                  .filter((post) => !post.isAnonymous)
+                  .map((post) => post.userId)
+          ),
+      ];
+
+      const authors = await getPublicPostAuthors(authorIds);
+
+      const authorMap = new Map(
+          authors.map((author) => [
+              author.id,
+              {
+                  id: author.id,
+                  username: author.username,
+              },
+          ])
+      );
+
+      return posts.map((post) => {
+          const { userId, ...publicPost } = post;
+
+          if (post.isAnonymous) {
+              return publicPost;
+          }
+
+          return {
+              ...publicPost,
+              author: authorMap.get(userId) ?? null,
+          };
+      });
   }
 
   // CREATE
@@ -167,9 +204,7 @@ export async function postRoutes(app: FastifyInstance) {
     const finalLimit = Math.min(limitNumber, 10);
     const guestOnly = !request.user;
     const result = await getPosts(finalLimit, offsetNumber, guestOnly);
-    const publicPosts = await Promise.all(
-      result.posts.map((post) => toPublicPost(post))
-    );
+    const publicPosts = await toPublicPosts(result.posts);
 
     return reply.code(200).send({
       ...result,
@@ -215,9 +250,7 @@ export async function postRoutes(app: FastifyInstance) {
         !request.user
       );
 
-      const publicPosts = await Promise.all(
-        result.posts.map((post) => toPublicPost(post))
-      );
+      const publicPosts = await toPublicPosts(result.posts);
 
       return reply.code(200).send({
         ...result,
@@ -264,9 +297,7 @@ export async function postRoutes(app: FastifyInstance) {
         !request.user
       );
 
-      const publicPosts = await Promise.all(
-        result.posts.map((post) => toPublicPost(post))
-      );
+      const publicPosts = await toPublicPosts(result.posts);
 
       return reply.code(200).send({
         ...result,

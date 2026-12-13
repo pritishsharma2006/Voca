@@ -2011,6 +2011,15 @@
                 },
                 {
                   "columns": [
+                    "followingId",
+                    "id"
+                  ],
+                  "name": "follow_followingId_id_idx_15ba9548",
+                  "prefix": "follow_followingId_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "followingId"
                   ],
                   "name": "follow_followingId_idx_1cf16645",
@@ -2226,6 +2235,16 @@
                 }
               ],
               "indexes": [
+                {
+                  "columns": [
+                    "status",
+                    "visibility",
+                    "createdAt"
+                  ],
+                  "name": "post_status_visibility_createdAt_idx_fc8dc8a1",
+                  "prefix": "post_status_visibility_createdAt_idx",
+                  "unique": false
+                },
                 {
                   "columns": [
                     "userId"
@@ -2847,7 +2866,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a6ad4a907408e00bd18314699c16dad9d76f52bc255a908546ad7fcec9815f62"
+    "storageHash": "de5f41466c33994708021134702584e6a65ed2f152d6687487455326fe1f44b3"
   },
   "execution": {
     "executionHash": "d136d4f05e2e3d8f426c4d8f934b62a391c5734814ae570db0aeb3d8a367cdc0",

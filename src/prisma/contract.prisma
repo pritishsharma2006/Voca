@@ -38,12 +38,14 @@ model Post {
   comments     Comment[]
   bookmarks    Bookmark[]
   reshares     Reshare[]
-  categories  PostCategory[]
-  tags        PostTag[]
-  reports     Report[]
+  categories   PostCategory[]
+  tags         PostTag[]
+  reports      Report[]
 
   createdAt    TimestamptzString @default(now())
   updatedAt    temporal.updatedAtString()
+
+  @@index([status, visibility, createdAt])
 }
 
 model Audio {
@@ -93,7 +95,9 @@ model Follow {
   following    User     @relation("Following", fields: [followingId], references: [id])
 
   createdAt    TimestamptzString @default(now())
+
   @@unique([followerId, followingId])
+  @@index([followingId, id])
 }
 
 model Reshare {

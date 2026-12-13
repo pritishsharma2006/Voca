@@ -205,6 +205,19 @@ export async function getPostsByCategory(
   };
 }
 
+export async function getPublicPostAuthors(userIds: number[]) {
+    const uniqueUserIds = [...new Set(userIds)];
+
+    if (uniqueUserIds.length === 0) {
+        return [];
+    }
+
+    return await db.orm.public.User
+        .select("id", "username")
+        .where((user) => user.id.in(uniqueUserIds))
+        .all();
+}
+
 export async function getPostsByTag(
   tagId: number,
   limit: number,

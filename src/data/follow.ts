@@ -1,5 +1,10 @@
 import { db } from "../prisma/db.js";
-import { getUserById } from "./user.js";
+import { pgPool } from "../config/postgres.js";
+
+type PublicUser = {
+    id: number;
+    username: string;
+};
 
 export async function createFollow(
     followerId: number,
@@ -31,26 +36,38 @@ export async function deleteFollow(
         .delete();
 }
 
-export async function getFollowers(userId: number, limit = 50) {
-    const follows = await db.orm.public.Follow
-        .select("followerId")
-        .where({ followingId: userId })
-        .limit(limit)
-        .all();
-
-    return await Promise.all(
-        follows.map((follow) => getUserById(follow.followerId))
+export async function getFollowers(
+    userId: number,
+    limit = 50
+): Promise<PublicUser[]> {
+    const result = await pgPool.query<PublicUser>(
+        `SELECT u.id, u.username
+         FROM public."follow" AS f
+         INNER JOIN public."user" AS u
+             ON u.id = f."followerId"
+         WHERE f."followingId" = $1
+         ORDER BY f.id ASC
+         LIMIT $2`,
+        [userId, limit]
     );
+
+    return result.rows;
 }
 
-export async function getFollowing(userId: number, limit = 50) {
-    const follows = await db.orm.public.Follow
-        .select("followingId")
-        .where({ followerId: userId })
-        .limit(limit)
-        .all();
-
-    return await Promise.all(
-        follows.map((follow) => getUserById(follow.followingId))
+export async function getFollowing(
+    userId: number,
+    limit = 50
+): Promise<PublicUser[]> {
+    const result = await pgPool.query<PublicUser>(
+        `SELECT u.id, u.username
+         FROM public."follow" AS f
+         INNER JOIN public."user" AS u
+             ON u.id = f."followingId"
+         WHERE f."followerId" = $1
+         ORDER BY f.id ASC
+         LIMIT $2`,
+        [userId, limit]
     );
+
+    return result.rows;
 }

@@ -33,7 +33,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'a6ad4a907408e00bd18314699c16dad9d76f52bc255a908546ad7fcec9815f62'>;
+  StorageHashBase<'de5f41466c33994708021134702584e6a65ed2f152d6687487455326fe1f44b3'>;
 export type ExecutionHash =
   ExecutionHashBase<'d136d4f05e2e3d8f426c4d8f934b62a391c5734814ae570db0aeb3d8a367cdc0'>;
 export type ProfileHash =
@@ -993,6 +993,12 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['followerId', 'followingId'] }];
               indexes: readonly [
                 {
+                  readonly name: 'follow_followingId_id_idx_15ba9548';
+                  readonly prefix: 'follow_followingId_id_idx';
+                  readonly columns: readonly ['followingId', 'id'];
+                  readonly unique: false;
+                },
+                {
                   readonly name: 'follow_followerId_idx_2aa6c62d';
                   readonly prefix: 'follow_followerId_idx';
                   readonly columns: readonly ['followerId'];
@@ -1172,6 +1178,12 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['audioId'] }];
               indexes: readonly [
+                {
+                  readonly name: 'post_status_visibility_createdAt_idx_fc8dc8a1';
+                  readonly prefix: 'post_status_visibility_createdAt_idx';
+                  readonly columns: readonly ['status', 'visibility', 'createdAt'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'post_userId_idx_a489d58a';
                   readonly prefix: 'post_userId_idx';

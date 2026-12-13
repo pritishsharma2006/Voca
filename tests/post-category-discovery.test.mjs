@@ -31,20 +31,34 @@ const posts = [
 ];
 
 function stubCategoryFeed(categoryExists = true) {
+  const authorQueries = [];
+
   Object.defineProperty(db, "orm", {
     configurable: true,
     writable: true,
     value: {
       public: {
         Category: {
-          select() { return this; },
-          where() { return this; },
+          select() {
+            return this;
+          },
+
+          where() {
+            return this;
+          },
+
           async first() {
-            return categoryExists ? { id: 1, name: "Technology" } : null;
+            return categoryExists
+              ? { id: 1, name: "Technology" }
+              : null;
           },
         },
+
         Post: {
-          select() { return this; },
+          select() {
+            return this;
+          },
+
           where(filter) {
             if (typeof filter === "function") {
               this.categoryMatches = filter({
@@ -61,30 +75,73 @@ function stubCategoryFeed(categoryExists = true) {
             } else {
               this.filters = filter;
             }
+
             return this;
           },
-          limit() { return this; },
-          offset() { return this; },
-          orderBy() { return this; },
+
+          limit() {
+            return this;
+          },
+
+          offset() {
+            return this;
+          },
+
+          orderBy() {
+            return this;
+          },
+
           async all() {
-            return posts.filter((post) =>
-              this.categoryMatches &&
-              Object.entries(this.filters).every(
-                ([key, value]) => post[key] === value
-              )
+            return posts.filter(
+              (post) =>
+                this.categoryMatches &&
+                Object.entries(this.filters).every(
+                  ([key, value]) => post[key] === value
+                )
             );
           },
         },
+
         User: {
-          select() { return this; },
-          where() { return this; },
+          select(...fields) {
+            assert.deepEqual(fields, ["id", "username"]);
+            return this;
+          },
+
+          where(predicate) {
+            predicate({
+              id: {
+                in(ids) {
+                  assert.deepEqual(ids, [7]);
+                  authorQueries.push([...ids]);
+                  return true;
+                },
+              },
+            });
+
+            return this;
+          },
+
+          async all() {
+            return [
+              {
+                id: 7,
+                username: "test-user",
+              },
+            ];
+          },
+
           async first() {
-            return { id: 7, username: "test-user" };
+            assert.fail(
+              "Category feed must use batch author retrieval"
+            );
           },
         },
       },
     },
   });
+
+  return { authorQueries };
 }
 
 async function createApp() {

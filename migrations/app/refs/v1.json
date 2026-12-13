@@ -1,1 +1,6 @@
-{"hash":"a6ad4a907408e00bd18314699c16dad9d76f52bc255a908546ad7fcec9815f62","invariants":["voca:post-listen-absent"]}
+{
+  "hash": "de5f41466c33994708021134702584e6a65ed2f152d6687487455326fe1f44b3",
+  "invariants": [
+    "voca:post-listen-absent"
+  ]
+}
