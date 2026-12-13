@@ -359,7 +359,11 @@ maintained under `migrations/`.
 See the [V1 Database Guide](docs/Voca-V1-database.md) for
 database initialization, migration and verification procedures.
 
-## Getting Started
+## Run the Docker release
+
+The verified release stack runs locally on `http://127.0.0.1:3002`. Follow the [Deployment Guide](docs/DEPLOYMENT.md) to configure a private R2 bucket, initialize the `v1` database, and build and start the API, dispatcher, and worker. It also covers operations and a six-minute portfolio demonstration.
+
+## Host-run development
 
 ### Prerequisites
 
@@ -429,8 +433,7 @@ Docker Compose provides:
 
 ### 4. Initialize the Database
 
-Follow the verified fresh database initialization procedure
-in the [V1 Database Guide](docs/Voca-V1-database.md).
+Follow the [host-run development bootstrap](docs/Voca-V1-database.md#fresh-host-run-development-database) for an empty development database. The Docker release uses a separate database and initializer.
 
 For an existing compatible database, inspect the migration
 status and preview before applying the V1 release:
@@ -563,13 +566,13 @@ Voca/
 
 ## Testing and Verification
 
-At commit 711d3e2, all 437 automated tests passed.
+The Voca V1 release verification recorded **442 passing tests**, with zero failures or skips.
 
 | Test Suite | Passing Tests |
 | --- | ---: |
-| Application regression suite | 428 |
+| Application and integration tests | 433 |
 | Storage service unit tests | 9 |
-| **Total** | **437** |
+| **Total** | **442** |
 
 Test coverage includes:
 
@@ -606,8 +609,7 @@ The complete regression suite requires dedicated test
 infrastructure, including an initialized `voca_outbox_test`
 database and a separate Redis instance on port 6380.
 
-Never run integration tests against a production database
-or the main development database.
+Use the dedicated test database and Redis instance. Keep integration tests away from the release stack, the main development database, and any production database.
 
 Example PowerShell configuration:
 
@@ -635,6 +637,7 @@ background deletion subsystem.
 
 ## Documentation
 
+- [Deployment Guide](docs/DEPLOYMENT.md)
 - [Software Design Document](docs/Voca-SDD.md)
 - [API Documentation](docs/Voca-API.md)
 - [Postman Collection Guide](postman/README.md)
@@ -656,18 +659,12 @@ background deletion subsystem.
   verified end to end.
 - Production-scale throughput and distributed load testing
   have not yet been established.
-- The project currently uses release-candidate Prisma
-  dependencies.
+- Prisma Next uses release-candidate dependencies. The isolated Docker runtime audit and remaining build/migration tooling findings are documented in the [deployment guide](docs/DEPLOYMENT.md#security-and-limitations).
+- The dispatcher and worker do not have independent Docker health checks.
 
 ## Project Status
 
-Voca is a backend engineering project approaching its V1
-release, with core application functionality, reliable
-background processing, database optimization and automated
-regression verification implemented.
-
-Production deployment and final release verification are
-the remaining milestones.
+Voca V1 is a deployment-ready backend portfolio project. The isolated Docker release has verified real R2 upload, playback and asynchronous deletion, PostgreSQL and Redis persistence, and graceful shutdown. The repository does not provide a publicly hosted production service.
 
 ## Author
 

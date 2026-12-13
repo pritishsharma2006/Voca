@@ -7,8 +7,8 @@
 | Version | 1.0 |
 | Author | Pritish Kumar Sharma |
 | Architecture | Modular backend with asynchronous workers |
-| Implementation baseline | 711d3e2 |
-| Status | V1 implementation, pre-release |
+| Implementation baseline | 4276ee9 |
+| Status | V1 release verified in isolated Docker Compose |
 
 ---
 
@@ -1934,13 +1934,11 @@ flowchart TD
     Worker --> Storage
 ```
 
-This diagram represents the intended runtime topology.
-
-It does not imply that a production deployment or
-load-balanced multi-instance environment has already
-been established.
+The isolated `voca-release` Compose stack implements this topology on a local Docker host. Voca is a deployment-ready backend portfolio project. Public hosting and load-balanced operation are outside the verified deployment scope. See the [Deployment Guide](DEPLOYMENT.md).
 
 ### 22.2 Process Startup
+
+For the Docker release, use `node scripts/init-release-db.mjs` and the [release startup commands](DEPLOYMENT.md#build-and-start-the-release-services). The commands below run the processes directly on a host and are independent of the Docker release workflow.
 
 API development process:
 
@@ -1961,13 +1959,9 @@ Worker:
 
 ### 22.3 Infrastructure
 
-The local Docker Compose configuration provides:
+The [release Compose project](../docker-compose.release.yml) puts the API, dispatcher, worker, PostgreSQL 17, and Redis 7 on `voca-release_voca-network`. It publishes only the API to `127.0.0.1:3002`. PostgreSQL and Redis use project-owned named volumes, and Redis uses append-only persistence. The API and worker reach the isolated R2 bucket across the network.
 
-- PostgreSQL 17.
-- Redis 7.
-- Persistent PostgreSQL storage.
-- Persistent Redis storage.
-- Redis append-only persistence.
+The [multi-stage build](../Dockerfile) compiles the application with development tooling, installs runtime dependencies in a clean stage, and builds a separate one-shot migration image with Prisma CLI and the checked-in artifacts. The runtime keeps Prisma Next's PostgreSQL runtime package and excludes Prisma CLI and TypeScript.
 
 ### 22.4 Scaling Considerations
 
@@ -2004,15 +1998,15 @@ Voca uses a combination of:
 
 ### 23.2 Verification Baseline
 
-At commit 711d3e2:
+In the final V1 verification:
 
 | Suite | Passing Tests |
 | --- | ---: |
-| Application regression tests | 428 |
+| Application and integration tests | 433 |
 | Storage service unit tests | 9 |
-| Total | 437 |
+| Total | 442 |
 
-TypeScript compilation and the production build also passed.
+All 442 automated tests passed with zero failures or skips. TypeScript checks, the production build, and both Docker image targets passed. The isolated release verified PostgreSQL and Redis persistence, successful SIGTERM shutdown of all three application processes, and in-flight HTTP request draining in a separate runtime test. The hardened Linux application image decreased from approximately 2.85 GB to 1.11 GB (61.01%) and had zero reported runtime npm audit findings. See the [verification record](DEPLOYMENT.md#verification-record).
 
 ### 23.3 Storage Reliability Verification
 
@@ -2030,7 +2024,7 @@ Storage deletion testing covers scenarios including:
 - Reconciliation.
 - Graceful process shutdown.
 
-Live R2 deletion was verified during development.
+The isolated release verified real R2 upload, byte-identical signed playback, and deletion through PostgreSQL outbox, dispatcher, BullMQ, and worker. An independent R2 HEAD returned 404 after the test object was deleted.
 
 Live legacy Cloudinary deletion has not been independently
 verified end to end.
@@ -2376,6 +2370,8 @@ microservices.
 - Production-scale load testing is not established.
 - Multi-region operation is not established.
 - Complete distributed observability is not established.
+- Dispatcher and worker have no independent Docker health checks. API readiness covers PostgreSQL and Redis only.
+- The full build and migration toolchain reported 21 npm audit findings. The hardened runtime npm audit covers installed application dependencies. It does not evaluate OS packages, deployment configuration, or future advisories.
 - Production backup scheduling and disaster recovery
   procedures require deployment-specific configuration.
 - Full historical migration replay has a documented

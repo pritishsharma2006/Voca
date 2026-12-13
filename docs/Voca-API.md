@@ -37,11 +37,12 @@ For database initialization and migration procedures, refer to
 
 ## 2. Base URL
 
-Default local development URL:
+| Environment | Base URL |
+| --- | --- |
+| Isolated Docker release | `http://127.0.0.1:3002` |
+| Host-run development default | `http://127.0.0.1:3000` |
 
-```text
-http://127.0.0.1:3000
-```
+See the [Deployment Guide](DEPLOYMENT.md) for startup and Postman configuration.
 
 The server host and port can be configured through environment variables.
 
@@ -49,7 +50,7 @@ All endpoint paths in this document are relative to the base URL.
 
 V1 does not introduce an `/api/v1` URL prefix.
 
-Production deployments should expose the API through HTTPS.
+The verified Docker release binds to host loopback. Public hosting is outside the V1 deployment scope.
 
 ---
 
@@ -850,10 +851,10 @@ using FFprobe.
 
 The MIME type check alone is not a comprehensive file security scan.
 
-Example using curl:
+Example using curl against the Docker release:
 
 ```bash
-curl -X POST http://127.0.0.1:3000/audio \
+curl -X POST http://127.0.0.1:3002/audio \
   -H "Authorization: Bearer <access_token>" \
   -F "file=@sample.mp3;type=audio/mpeg"
 ```
@@ -3025,8 +3026,7 @@ These features are outside the implemented V1 API contract.
 
 ## 28. API Verification
 
-The API should be verified using automated tests and manual
-integration requests.
+V1 verification recorded 433 passing application and integration tests and 9 passing storage unit tests, with zero failures or skips. Programmatic release checks also verified real R2 upload, playback and asynchronous deletion. Postman is useful for focused API exploration and demonstrations.
 
 Recommended verification areas:
 
@@ -3073,14 +3073,15 @@ npm run build
 Database integration tests must use the designated isolated test
 database and test infrastructure.
 
-Do not execute destructive integration tests against a production
-or primary development database.
+Keep integration tests on the dedicated test database and Redis instance, separate from the Docker release, primary development, and any production database.
 
 ---
 
 ## 29. Related Documentation
 
 - [Project README](../README.md)
+- [Deployment Guide](DEPLOYMENT.md)
+- [Postman Collection Guide](../postman/README.md)
 - [Software Design Document](Voca-SDD.md)
 - [Database Initialization and Migration Guide](Voca-V1-database.md)
 

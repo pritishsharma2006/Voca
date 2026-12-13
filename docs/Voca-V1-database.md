@@ -2,6 +2,8 @@
 
 The `v1` release ref points to the Phase 12 contract and requires `voca:post-listen-absent`. The Phase 12 migration adds the Follow index on (`followingId`, `id`) and the Post index on (`status`, `visibility`, `createdAt`).
 
+For application startup, R2 configuration, backups, and service operations, see the [Deployment Guide](DEPLOYMENT.md).
+
 ## Initialize the isolated release database
 
 From the root of a Voca checkout, with Node.js 22.18+ and Docker Compose available, run:
@@ -14,7 +16,7 @@ The script creates ignored `.env.release` from `.env.release.example` when neede
 
 The script validates the `voca-release` project, builds the one-shot `release-migration` image from the lockfile, and starts only PostgreSQL and Redis. It verifies the Compose labels, dedicated bridge and data volumes, and absence of host port bindings for the two data services. It does not start the API, dispatcher or worker.
 
-A disposable migration container joins `voca-release_voca-network`. It receives only the PostgreSQL password on stdin and is removed when finished. The migration image has its own Prisma CLI. The application runtime remains pruned of development dependencies. The tracked `prisma.release-bootstrap.config.ts` contains no credentials and selects the pre-index snapshot. No local temporary Prisma config is required.
+A disposable migration container joins `voca-release_voca-network`. It receives only the PostgreSQL password on stdin and is removed when finished. The migration image has its own Prisma CLI. The application image uses a clean production dependency stage without Prisma CLI or TypeScript. The tracked `prisma.release-bootstrap.config.ts` contains no credentials and selects the pre-index snapshot. No local temporary Prisma config is required.
 
 The container runs these Prisma Next commands against `postgres:5432/voca` on the release network. The bootstrap commands run only on an empty database, and the apply command runs only after validating the exact pending path.
 
@@ -30,9 +32,21 @@ prisma migration status --to v1
 prisma db migrate --show --from '@db' --to v1
 ```
 
-Expect 14 public tables, 43 indexes, both Phase 12 composite indexes, no `postListen`, the required `voca:post-listen-absent` invariant, and no pending migrations. Rerun the same host command to verify an existing V1 release database. It reuses the containers and volumes, skips bootstrap and apply, and preserves the secrets and database records. A valid pre-index database can resume through the reviewed path. An unknown marker, unexpected schema, or missing invariant at the target hash stops the procedure.
+Expect 14 public tables, 43 indexes, both Phase 12 composite indexes, no `postListen`, the required `voca:post-listen-absent` invariant, and no pending migrations. With the release API, dispatcher, and worker stopped, rerun the same host command to verify an existing V1 release database. The initializer refuses to operate while those processes are active. It reuses the containers and volumes, skips bootstrap and apply, and preserves the secrets and database records. A valid pre-index database can resume through the reviewed path. An unknown marker, unexpected schema, or missing invariant at the target hash stops the procedure.
 
 The initializer leaves release PostgreSQL and Redis running. The ignored `.env.release.init.lock` prevents concurrent host runs. If the host process is forcibly terminated, check that no initializer is running before removing a stale lock file. Keep the release password consistent with the existing PostgreSQL volume.
+
+## Fresh host-run development database
+
+This procedure is for an empty host-run development database. The Docker release uses the initializer above. From the repository root, set `DATABASE_URL` in your current shell to the intended development connection and confirm the target is empty. Use the tracked bootstrap config to sign the pre-index snapshot, then target the normal `v1` release.
+
+```sh
+npx prisma db init --config prisma.release-bootstrap.config.ts --db "$DATABASE_URL" --dry-run
+npx prisma db init --config prisma.release-bootstrap.config.ts --db "$DATABASE_URL"
+npx prisma db migrate --show --from '@db' --to v1
+```
+
+In PowerShell, pass `"$env:DATABASE_URL"` to `--db`. The expected fresh preview lists the `20261208T1148_remove_orphan_post_listen` and `20261213T0855_add_feed_and_follow_indexes` migrations in that order. If the preview matches, use the apply and verification commands below with the same target.
 
 ## Existing databases at the pre-index V1 contract
 

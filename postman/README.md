@@ -26,17 +26,17 @@ The Voca API must be running with its required dependencies.
 Refer to:
 
 - [Project README](../README.md)
+- [Deployment Guide](../docs/DEPLOYMENT.md)
 - [API Reference](../docs/Voca-API.md)
 - [Software Design Document](../docs/Voca-SDD.md)
 - [Database Guide](../docs/Voca-V1-database.md)
 
-The default API address is:
+| Environment | `baseUrl` |
+| --- | --- |
+| Isolated Docker release | `http://127.0.0.1:3002` |
+| Host-run development default | `http://127.0.0.1:3000` |
 
-```text
-http://127.0.0.1:3000
-```
-
-Use an isolated development or testing environment.
+For a release demo, duplicate the imported local template and set the duplicate's `baseUrl` to port 3002. Keep the committed template on port 3000. Use demo-only test accounts and confirm Liveness and Readiness before starting requests.
 
 ## Environment Configuration
 
@@ -225,7 +225,7 @@ Audio attached to a post must be detached through post
 deletion before audio deletion can succeed.
 
 Audio deletion returns HTTP 202 because external storage
-cleanup is performed asynchronously.
+cleanup is performed asynchronously. To confirm remote deletion, check the outbox completion and the exact test object using the [deployment operations guide](../docs/DEPLOYMENT.md#inspect-storage-deletion-safely).
 
 ## Response Assertions
 
