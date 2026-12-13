@@ -8,6 +8,12 @@ import type {
     onRequestAsyncHookHandler,
 } from "fastify";
 
+declare module "fastify" {
+    interface FastifyInstance {
+        checkRedisReadiness(): Promise<boolean>;
+    }
+}
+
 export default fp(async (app) => {
     const redisUrl = process.env.REDIS_URL;
 
@@ -25,6 +31,21 @@ export default fp(async (app) => {
         connectTimeout: 2000,
         commandTimeout: 2000,
     });
+
+    app.decorate(
+        "checkRedisReadiness",
+        async (): Promise<boolean> => {
+            if (redis.status !== "ready") {
+                return false;
+            }
+
+            try {
+                return (await redis.ping()) === "PONG";
+            } catch {
+                return false;
+            }
+        }
+    );
 
     redis.on("error", (error) => {
         app.log.error(
