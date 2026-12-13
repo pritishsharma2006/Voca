@@ -41,10 +41,14 @@ COPY src ./src
 # Compile TypeScript
 RUN npm run build
 
-# Remove development dependencies
-RUN npm prune --omit=dev --ignore-scripts \
-    && npm cache clean --force
+# Install runtime dependencies from the lockfile in a clean filesystem.
+# Optional Prisma tooling peers belong in the builder and migration stages.
+FROM node:22-bookworm-slim AS production-dependencies
 
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --omit=peer --omit=optional --ignore-scripts --no-audit --no-fund \
+    && node --input-type=module -e "await import('argon2'); await import('@prisma/orm-postgres/runtime')"
 
 # ----------------------------------------
 # Stage 2: Application runtime
@@ -66,9 +70,9 @@ RUN apt-get update \
 
 # Copy production application
 COPY --from=builder --chown=node:node \
-    /app/package.json ./package.json
+    /app/package.json /app/package-lock.json ./
 
-COPY --from=builder --chown=node:node \
+COPY --from=production-dependencies --chown=node:node \
     /app/node_modules ./node_modules
 
 COPY --from=builder --chown=node:node \
