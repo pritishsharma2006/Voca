@@ -2,6 +2,38 @@
 
 The `v1` release ref points to the Phase 12 contract and requires `voca:post-listen-absent`. The Phase 12 migration adds the Follow index on (`followingId`, `id`) and the Post index on (`status`, `visibility`, `createdAt`).
 
+## Initialize the isolated release database
+
+From the root of a Voca checkout, with Node.js 22.18+ and Docker Compose available, run:
+
+```sh
+node scripts/init-release-db.mjs
+```
+
+The script creates ignored `.env.release` from `.env.release.example` when needed. It fills blank PostgreSQL and JWT values with independent 32-byte random hexadecimal secrets and preserves existing nonempty values. The database password must be hexadecimal because the Compose file embeds it in the database URL. Cloud storage settings are unnecessary for initialization.
+
+The script validates the `voca-release` project, builds the one-shot `release-migration` image from the lockfile, and starts only PostgreSQL and Redis. It verifies the Compose labels, dedicated bridge and data volumes, and absence of host port bindings for the two data services. It does not start the API, dispatcher or worker.
+
+A disposable migration container joins `voca-release_voca-network`. It receives only the PostgreSQL password on stdin and is removed when finished. The migration image has its own Prisma CLI. The application runtime remains pruned of development dependencies. The tracked `prisma.release-bootstrap.config.ts` contains no credentials and selects the pre-index snapshot. No local temporary Prisma config is required.
+
+The container runs these Prisma Next commands against `postgres:5432/voca` on the release network. The bootstrap commands run only on an empty database, and the apply command runs only after validating the exact pending path.
+
+```sh
+prisma migration check
+prisma db init --config prisma.release-bootstrap.config.ts --db "$DATABASE_URL" --dry-run
+prisma db init --config prisma.release-bootstrap.config.ts --db "$DATABASE_URL" --yes
+prisma db verify --strict --config prisma.release-bootstrap.config.ts
+prisma db migrate --show --from '@db' --to v1
+prisma db migrate --to v1 --yes
+prisma db verify --strict
+prisma migration status --to v1
+prisma db migrate --show --from '@db' --to v1
+```
+
+Expect 14 public tables, 43 indexes, both Phase 12 composite indexes, no `postListen`, the required `voca:post-listen-absent` invariant, and no pending migrations. Rerun the same host command to verify an existing V1 release database. It reuses the containers and volumes, skips bootstrap and apply, and preserves the secrets and database records. A valid pre-index database can resume through the reviewed path. An unknown marker, unexpected schema, or missing invariant at the target hash stops the procedure.
+
+The initializer leaves release PostgreSQL and Redis running. The ignored `.env.release.init.lock` prevents concurrent host runs. If the host process is forcibly terminated, check that no initializer is running before removing a stale lock file. Keep the release password consistent with the existing PostgreSQL volume.
+
 ## Existing databases at the pre-index V1 contract
 
 Point `DATABASE_URL` at the intended database, then preview the release.
@@ -24,33 +56,8 @@ npx prisma db migrate --show --from '@db' --to v1
 
 Expect an up-to-date V1 status, no missing-invariant diagnostic, and an empty final preview. Keep the invariant on subsequent release refs so Prisma continues to enforce it.
 
-## Fresh databases that must satisfy the V1 release ref
+## Fresh database limitations
 
-Prisma Next 8.0.0-rc.11 can initialize the Phase 12 schema directly, but `db init` at that hash does not run the historical cleanup or record its invariant. V1 status and preview then return `MIGRATION.NO_INVARIANT_PATH` because the corrective edge starts at the pre-index hash.
-
-For a **new, empty database**, initialize from the recorded pre-index snapshot first, then apply the V1 release through the normal configuration. This sequence was verified on disposable PostgreSQL 17. In a deployment checkout, create a temporary root-level `prisma.v1-bootstrap.config.ts` using the same database connection and source contract as `prisma.config.ts`. Set `output` in the PostgreSQL ORM config to the existing snapshot directory.
-
-```ts
-import 'dotenv/config';
-import { definePrismaConfig } from '@prisma/cli-engine';
-import { defineConfig as ormConfig } from '@prisma/orm-postgres/config';
-
-export default definePrismaConfig({
-  orm: ormConfig({
-    contract: './src/prisma/contract.prisma',
-    output: './migrations/snapshots/a6ad4a907408e00bd18314699c16dad9d76f52bc255a908546ad7fcec9815f62',
-    db: { connection: process.env.DATABASE_URL! },
-  }),
-});
-```
-
-With the empty database selected, run:
-
-```sh
-npx prisma db init --config prisma.v1-bootstrap.config.ts
-npx prisma db migrate --show --from '@db' --to v1
-```
-
-The bootstrap should sign the pre-index hash, with 14 public tables, 41 indexes, and no `postListen`. The preview should select the cleanup followed by the Phase 12 migration. Apply and verify using the commands above with the normal configuration. The resulting schema should have 14 public tables, 43 indexes, the Phase 12 storage hash, and the V1 invariant.
+Prisma Next 8.0.0-rc.11 can initialize the Phase 12 schema directly, but `db init` at that hash does not run the historical cleanup or record its invariant. V1 status and preview then return `MIGRATION.NO_INVARIANT_PATH` because the corrective edge starts at the pre-index hash. Use the pre-index bootstrap in the isolated release procedure above for a fresh database that must satisfy `v1`.
 
 Full historical replay from empty remains blocked at `20261103T1141_add_r2_audio_storage`. Its precheck expects `audio.cloudinaryPublicId`, which earlier recorded operations did not create. The snapshot bootstrap avoids that replay while letting Prisma execute and record the cleanup and Phase 12 migrations normally.

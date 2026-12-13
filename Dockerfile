@@ -3,7 +3,7 @@
 # ----------------------------------------
 # Stage 1: Build the application
 # ----------------------------------------
-FROM node:22-bookworm-slim AS builder
+FROM node:22-bookworm-slim AS dependencies
 
 WORKDIR /app
 
@@ -20,6 +20,19 @@ RUN apt-get update \
 COPY package.json package-lock.json ./
 
 RUN npm ci
+
+# One-shot database tooling. This stage never starts the application.
+FROM dependencies AS release-migration
+
+COPY prisma.config.ts prisma.release-bootstrap.config.ts ./
+COPY src/prisma/contract.prisma src/prisma/contract.json src/prisma/contract.d.ts ./src/prisma/
+COPY migrations ./migrations
+COPY scripts/migrate-release-db.mjs ./scripts/migrate-release-db.mjs
+
+USER node
+ENTRYPOINT ["node", "scripts/migrate-release-db.mjs"]
+
+FROM dependencies AS builder
 
 # Copy application source
 COPY tsconfig.json ./

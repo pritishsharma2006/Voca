@@ -8,6 +8,15 @@
 !src/
 !src/**
 
+# One-shot release migration build inputs
+!prisma.config.ts
+!prisma.release-bootstrap.config.ts
+!migrations/
+!migrations/**
+!scripts/
+!scripts/migrate-release-db.mjs
+migrations/app/refs/db.json
+
 # Never include environment files
 **/.env
 **/.env.*
