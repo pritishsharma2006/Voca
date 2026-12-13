@@ -36,6 +36,30 @@ export async function getCommentById(id: number) {
         .first();
 }
 
+export async function getPublicCommentById(id: number) {
+    const comment = await getCommentById(id);
+
+    if (!comment) {
+        return null;
+    }
+
+    const post = await db.orm.public.Post
+        .select("id", "status", "visibility", "isAnonymous")
+        .where({ id: comment.postId })
+        .first();
+
+    if (
+        !post ||
+        post.status !== "published" ||
+        post.visibility !== "public" ||
+        post.isAnonymous
+    ) {
+        return null;
+    }
+
+    return comment;
+}
+
 export async function updateComment(
     id: number,
     userId: number,

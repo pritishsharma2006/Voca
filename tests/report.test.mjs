@@ -5,12 +5,14 @@ import Fastify from "fastify";
 import authPlugin from "../src/plugins/auth.ts";
 import { reportRoutes } from "../src/routes/report.ts";
 import { db } from "../src/prisma/db.ts";
-
+import { pgPool } from "../src/config/postgres.ts";
 import "./helpers/jwt-secret.mjs";
 
 const originalOrm = Object.getOwnPropertyDescriptor(db, "orm");
+const originalConnect = pgPool.connect;
 
 afterEach(() => {
+    pgPool.connect = originalConnect;
     if (originalOrm) {
         Object.defineProperty(db, "orm", originalOrm);
     } else {
@@ -74,13 +76,9 @@ function stubReportCreation(post) {
 }
 
 
-function stubReportStatusUpdate({
-    user,
-    report,
-}) {
+function stubReportStatusUpdate({ user, report }) {
     const updates = [];
     const moderationActions = [];
-    let reportReadCount = 0;
 
     Object.defineProperty(db, "orm", {
         configurable: true,
@@ -98,44 +96,65 @@ function stubReportStatusUpdate({
                         return user;
                     },
                 },
-
-                Report: {
-                    select() {
-                        return this;
-                    },
-                    where() {
-                        return this;
-                    },
-                    async first() {
-                        reportReadCount++;
-
-                        if (reportReadCount === 1) {
-                            return report;
-                        }
-
-                        return {
-                            ...report,
-                            status: updates[0]?.status ?? report.status,
-                        };
-                    },
-                    async update(data) {
-                        updates.push(data);
-                        return 1;
-                    },
-                },
-
-                ModerationAction: {
-                    async create(data) {
-                        moderationActions.push(data);
-
-                        return {
-                            id: 1,
-                            ...data,
-                        };
-                    },
-                },
             },
         },
+    });
+
+    pgPool.connect = async () => ({
+        async query(sql, params = []) {
+            const query = sql.replace(/\s+/g, " ").trim();
+
+            if (
+                query === "BEGIN" ||
+                query === "COMMIT" ||
+                query === "ROLLBACK"
+            ) {
+                return { rows: [] };
+            }
+
+            if (query.startsWith("SELECT")) {
+                assert.ok(query.includes("FOR UPDATE"));
+
+                return {
+                    rows: report ? [report] : [],
+                };
+            }
+
+            if (query.startsWith("UPDATE public.report")) {
+                updates.push({
+                    status: params[0],
+                });
+
+                return {
+                    rows: [{
+                        ...report,
+                        status: params[0],
+                    }],
+                    rowCount: 1,
+                };
+            }
+
+            if (
+                query.startsWith(
+                    'INSERT INTO public."moderationAction"'
+                )
+            ) {
+                moderationActions.push({
+                    reportId: params[0],
+                    moderatorId: params[1],
+                    action: params[2],
+                });
+
+                return {
+                    rows: [],
+                    rowCount: 1,
+                };
+            }
+
+            throw new Error(`Unexpected SQL: ${query}`);
+        },
+
+        release() {},
     });
 
     return {
@@ -144,7 +163,7 @@ function stubReportStatusUpdate({
     };
 }
 
-function stubReportAccess(report) {
+function stubReportAccess(report, actions = []) {
     const deleted = [];
 
     Object.defineProperty(db, "orm", {
@@ -162,18 +181,62 @@ function stubReportAccess(report) {
                     async first() {
                         return report;
                     },
-                    async delete() {
-                        deleted.push(true);
-                        return 1;
-                    },
                 },
             },
         },
     });
 
+    pgPool.connect = async () => ({
+        async query(sql, params = []) {
+            const query = sql.replace(/\s+/g, " ").trim();
+
+            if (
+                query === "BEGIN" ||
+                query === "COMMIT" ||
+                query === "ROLLBACK"
+            ) {
+                return { rows: [] };
+            }
+
+            if (
+                query.startsWith("SELECT") &&
+                query.includes("FROM public.report")
+            ) {
+                assert.ok(query.includes("FOR UPDATE"));
+
+                return {
+                    rows: report ? [report] : [],
+                };
+            }
+
+            if (
+                query.startsWith("SELECT") &&
+                query.includes(
+                    'FROM public."moderationAction"'
+                )
+            ) {
+                return {
+                    rows: actions,
+                };
+            }
+
+            if (query.startsWith("DELETE FROM public.report")) {
+                deleted.push(true);
+
+                return {
+                    rows: [],
+                    rowCount: 1,
+                };
+            }
+
+            throw new Error(`Unexpected SQL: ${query}`);
+        },
+
+        release() {},
+    });
+
     return deleted;
 }
-
 
 // Authentication tests
 
@@ -738,6 +801,126 @@ test("returns 404 when a moderator updates a nonexistent report", async () => {
         });
 
         assert.equal(response.statusCode, 404);
+    } finally {
+        await app.close();
+    }
+});
+
+for (const status of ["reviewed", "resolved"]) {
+    test(`users cannot delete ${status} reports`, async () => {
+        const deleted = stubReportAccess({
+            id: 1,
+            postId: 5,
+            userId: 7,
+            reason: "Spam",
+            status,
+        });
+
+        const { app, token } =
+            await createAuthenticatedApp();
+
+        try {
+            const response = await app.inject({
+                method: "DELETE",
+                url: "/reports/1",
+                headers: {
+                    authorization: `Bearer ${token}`,
+                },
+            });
+
+            assert.equal(response.statusCode, 409);
+            assert.equal(deleted.length, 0);
+        } finally {
+            await app.close();
+        }
+    });
+}
+
+test("users cannot delete pending reports with moderation actions", async () => {
+    const deleted = stubReportAccess({
+        id: 1,
+        postId: 5,
+        userId: 7,
+        reason: "Spam",
+        status: "pending",
+    }, [
+        { id: 1 },
+    ]);
+
+    const { app, token } =
+        await createAuthenticatedApp();
+
+    try {
+        const response = await app.inject({
+            method: "DELETE",
+            url: "/reports/1",
+            headers: {
+                authorization: `Bearer ${token}`,
+            },
+        });
+
+        assert.equal(response.statusCode, 409);
+        assert.equal(deleted.length, 0);
+    } finally {
+        await app.close();
+    }
+});
+
+test("rejects missing and malformed report bodies", async () => {
+    stubReportStatusUpdate({
+        user: { id: 7, role: "MODERATOR" },
+        report: null,
+    });
+
+    const { app, token } = await createAuthenticatedApp();
+
+    try {
+        for (const [method, url] of [
+            ["POST", "/reports"],
+            ["PATCH", "/reports/1"],
+        ]) {
+            for (const payload of [undefined, [], "null"]) {
+                const response = await app.inject({
+                    method,
+                    url,
+                    headers: {
+                        authorization: `Bearer ${token}`,
+                        ...(payload === "null"
+                            ? { "content-type": "application/json" }
+                            : {}),
+                    },
+                    payload,
+                });
+
+                assert.equal(response.statusCode, 400, response.body);
+            }
+        }
+    } finally {
+        await app.close();
+    }
+});
+
+test("rejects report reasons exceeding 1000 characters", async () => {
+    const { app, token } = await createAuthenticatedApp();
+
+    try {
+        const response = await app.inject({
+            method: "POST",
+            url: "/reports",
+            headers: {
+                authorization: `Bearer ${token}`,
+            },
+            payload: {
+                postId: 1,
+                reason: "a".repeat(1001),
+            },
+        });
+
+        assert.equal(response.statusCode, 400, response.body);
+        assert.equal(
+            response.json().error,
+            "Invalid post ID or report reason"
+        );
     } finally {
         await app.close();
     }

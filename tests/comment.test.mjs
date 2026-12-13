@@ -72,7 +72,15 @@ function stubCommentCreation(post) {
     return created;
 }
 
-function stubCommentRecords(comment) {
+function stubCommentRecords(
+    comment,
+    post = {
+        id: comment?.postId,
+        status: "published",
+        visibility: "public",
+        isAnonymous: false,
+    }
+) {
     const updated = [];
     const deleted = [];
     let currentComment = comment ? { ...comment } : null;
@@ -82,6 +90,17 @@ function stubCommentRecords(comment) {
         writable: true,
         value: {
             public: {
+                Post: {
+                    select() {
+                        return this;
+                    },
+                    where() {
+                        return this;
+                    },
+                    async first() {
+                        return post;
+                    },
+                },
                 Comment: {
                     select() {
                         return this;
@@ -591,6 +610,159 @@ test("rejects invalid content when updating comments", async () => {
         }
 
         assert.equal(updated.length, 0);
+    } finally {
+        await app.close();
+    }
+});
+
+const unavailableParentPosts = [
+    {
+        name: "private",
+        post: {
+            id: 5,
+            status: "published",
+            visibility: "private",
+            isAnonymous: false,
+        },
+    },
+    {
+        name: "unpublished",
+        post: {
+            id: 5,
+            status: "unpublished",
+            visibility: "public",
+            isAnonymous: false,
+        },
+    },
+    {
+        name: "anonymous",
+        post: {
+            id: 5,
+            status: "published",
+            visibility: "public",
+            isAnonymous: true,
+        },
+    },
+    {
+        name: "missing",
+        post: null,
+    },
+];
+
+for (const { name, post } of unavailableParentPosts) {
+    test(`hides comments belonging to ${name} posts`, async () => {
+        stubCommentRecords({
+            id: 1,
+            content: "Existing comment",
+            userId: 7,
+            postId: 5,
+        }, post);
+
+        const app = await createApp();
+
+        try {
+            const response = await app.inject({
+                method: "GET",
+                url: "/comments/1",
+            });
+
+            assert.equal(response.statusCode, 404);
+            assert.equal(
+                response.json().error,
+                "Comment Not Found"
+            );
+        } finally {
+            await app.close();
+        }
+    });
+}
+
+test("authors can delete comments on private posts", async () => {
+    const { deleted } = stubCommentRecords({
+        id: 1,
+        content: "Existing comment",
+        userId: 7,
+        postId: 5,
+    }, {
+        id: 5,
+        status: "published",
+        visibility: "private",
+        isAnonymous: false,
+    });
+
+    const { app, token } = await createAuthenticatedApp(7);
+
+    try {
+        const response = await app.inject({
+            method: "DELETE",
+            url: "/comments/1",
+            headers: {
+                authorization: `Bearer ${token}`,
+            },
+        });
+
+        assert.equal(response.statusCode, 204);
+        assert.equal(deleted.length, 1);
+    } finally {
+        await app.close();
+    }
+});
+
+test("rejects missing and malformed comment bodies", async () => {
+    const { app, token } = await createAuthenticatedApp();
+
+    try {
+        for (const [method, url] of [
+            ["POST", "/comments"],
+            ["PATCH", "/comments/1"],
+        ]) {
+            for (const payload of [undefined, [], "null"]) {
+                const response = await app.inject({
+                    method,
+                    url,
+                    headers: {
+                        authorization: `Bearer ${token}`,
+                        ...(payload === "null"
+                            ? { "content-type": "application/json" }
+                            : {}),
+                    },
+                    payload,
+                });
+
+                assert.equal(response.statusCode, 400, response.body);
+            }
+        }
+    } finally {
+        await app.close();
+    }
+});
+
+test("rejects comment content exceeding 2000 characters", async () => {
+    const { app, token } = await createAuthenticatedApp();
+
+    try {
+        for (const [method, url] of [
+            ["POST", "/comments"],
+            ["PATCH", "/comments/1"],
+        ]) {
+            const response = await app.inject({
+                method,
+                url,
+                headers: {
+                    authorization: `Bearer ${token}`,
+                },
+                payload: {
+                    postId: 1,
+                    content: "a".repeat(2001),
+                },
+            });
+
+            assert.equal(response.statusCode, 400, response.body);
+            assert.equal(
+                response.json().error,
+                "Invalid comment content"
+            );
+        }
     } finally {
         await app.close();
     }

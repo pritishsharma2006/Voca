@@ -1,11 +1,14 @@
+
 import type { FastifyInstance } from "fastify";
 import {
     createComment,
     getCommentById,
+    getPublicCommentById,
     updateComment,
     deleteComment
 } from "../data/comment.js";
 import { authenticate } from "../plugins/authenticate.js";
+import { isRequestObject } from "../utils/auth-validation.js";
 
 export async function commentRoutes(app: FastifyInstance) {
 
@@ -19,13 +22,29 @@ export async function commentRoutes(app: FastifyInstance) {
         preHandler: authenticate
     }, async (request, reply) => {
 
+        if (!isRequestObject(request.body)) {
+            return reply.code(400).send({
+                error: "Invalid request body"
+            });
+        }
+
         const { content, postId } = request.body;
         const { userId } = request.user as {
             userId: number;
             username: string;
         };
 
-        if (typeof content !== "string" || !content.trim()) {
+        if (!Number.isSafeInteger(postId) || postId <= 0) {
+            return reply.code(400).send({
+                error: "Invalid postId"
+            });
+        }
+
+        if (
+            typeof content !== "string" ||
+            !content.trim() ||
+            content.trim().length > 2000
+        ) {
             return reply.code(400).send({
                 error: "Invalid comment content"
             });
@@ -82,7 +101,7 @@ export async function commentRoutes(app: FastifyInstance) {
             });
         }
 
-        const comment = await getCommentById(id);
+        const comment = await getPublicCommentById(id);
 
         if (!comment) {
             return reply.code(404).send({
@@ -106,6 +125,12 @@ export async function commentRoutes(app: FastifyInstance) {
         preHandler: authenticate
     }, async (request, reply) => {
 
+        if (!isRequestObject(request.body)) {
+            return reply.code(400).send({
+                error: "Invalid request body"
+            });
+        }
+
         const id = Number(request.params.id);
         const { content } = request.body;
         const { userId } = request.user as {
@@ -119,7 +144,11 @@ export async function commentRoutes(app: FastifyInstance) {
             });
         }
 
-        if (typeof content !== "string" || !content.trim()) {
+        if (
+            typeof content !== "string" ||
+            !content.trim() ||
+            content.trim().length > 2000
+        ) {
             return reply.code(400).send({
                 error: "Invalid comment content"
             });
@@ -140,7 +169,11 @@ export async function commentRoutes(app: FastifyInstance) {
             });
         }
 
-        const comment = await updateComment(id, userId, content.trim());
+        const comment = await updateComment(
+            id,
+            userId,
+            content.trim()
+        );
 
         if (!comment) {
             return reply.code(404).send({

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  isUniqueConstraintViolation,
+    isUniqueConstraintViolation,
+    isForeignKeyConstraintViolation,
 } from "../src/utils/database-errors.ts";
 
 test("recognizes Prisma Next unique constraint errors", () => {
@@ -95,4 +96,85 @@ test("handles invalid error values", () => {
       false
     );
   }
+});
+
+const foreignKey = "moderationAction_reportId_fkey";
+
+test("recognizes Prisma Next foreign key violations", () => {
+    assert.equal(
+        isForeignKeyConstraintViolation({
+            sqlState: "23503",
+            constraint: foreignKey,
+        }, foreignKey),
+        true
+    );
+});
+
+test("recognizes raw PostgreSQL foreign key violations", () => {
+    assert.equal(
+        isForeignKeyConstraintViolation({
+            code: "23503",
+            constraint: foreignKey,
+        }, foreignKey),
+        true
+    );
+});
+
+test("recognizes nested foreign key violations", () => {
+    const error = new Error("Query failed", {
+        cause: {
+            code: "23503",
+            constraint: foreignKey,
+        },
+    });
+
+    assert.equal(
+        isForeignKeyConstraintViolation(error, foreignKey),
+        true
+    );
+});
+
+test("rejects unrelated foreign key violations", () => {
+    assert.equal(
+        isForeignKeyConstraintViolation({
+            code: "23503",
+            constraint: "moderationAction_moderatorId_fkey",
+        }, foreignKey),
+        false
+    );
+});
+
+test("rejects non-foreign-key database errors", () => {
+    assert.equal(
+        isForeignKeyConstraintViolation({
+            code: "23505",
+            constraint: foreignKey,
+        }, foreignKey),
+        false
+    );
+});
+
+test("handles circular foreign key error causes", () => {
+    const error = new Error("Circular error");
+    error.cause = error;
+
+    assert.equal(
+        isForeignKeyConstraintViolation(error, foreignKey),
+        false
+    );
+});
+
+test("handles invalid foreign key error values", () => {
+    for (const error of [
+        null,
+        undefined,
+        "error",
+        123,
+        {},
+    ]) {
+        assert.equal(
+            isForeignKeyConstraintViolation(error, foreignKey),
+            false
+        );
+    }
 });

@@ -6,6 +6,7 @@ import {
     deleteBookmark
 } from "../data/bookmark.js";
 import { authenticate } from "../plugins/authenticate.js";
+import { isUniqueConstraintViolation } from "../utils/database-errors.js";
 
 export async function bookmarkRoutes(app: FastifyInstance) {
 
@@ -39,6 +40,13 @@ export async function bookmarkRoutes(app: FastifyInstance) {
 
             return reply.code(201).send(bookmark);
         } catch (error) {
+            if (
+               isUniqueConstraintViolation(error, "bookmark_userId_postId_key")
+            ) {
+               return reply.code(409).send({
+                   error: "Bookmark already exists",
+                });
+            }
             if (error instanceof Error) {
                 if (error.message === "POST_NOT_FOUND") {
                     return reply.code(404).send({

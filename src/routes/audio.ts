@@ -97,12 +97,12 @@ export async function audioRoutes(app: FastifyInstance) {
           durationPromise,
         ]);
 
-        if (uploadLimitExceeded || file.file.truncated) {
-          throw new Error("Audio file exceeds the upload limit");
-        }
-
         if (uploadResult.status === "fulfilled") {
           uploadedKey = uploadResult.value.key;
+        }
+
+        if (uploadLimitExceeded || file.file.truncated) {
+          throw new Error("Audio file exceeds the upload limit");
         }
 
         if (uploadResult.status === "rejected") {

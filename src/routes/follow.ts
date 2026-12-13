@@ -5,6 +5,7 @@ import {
     deleteFollow
 } from "../data/follow.js";
 import { authenticate } from "../plugins/authenticate.js";
+import { isUniqueConstraintViolation } from "../utils/database-errors.js";
 
 export async function followRoutes(app: FastifyInstance) {
 
@@ -35,12 +36,24 @@ export async function followRoutes(app: FastifyInstance) {
             });
         }
 
-        const follow = await createFollow(
-            userId,
-            followingId
-        );
+        try {
+            const follow = await createFollow(userId, followingId);
 
-        return reply.code(201).send(follow);
+            return reply.code(201).send(follow);
+        } catch (error) {
+            if (
+                isUniqueConstraintViolation(
+                    error,
+                    "follow_followerId_followingId_key"
+                )
+            ) {
+                return reply.code(409).send({
+                    error: "Already following this user"
+                });
+            }
+
+            throw error;
+        }
     });
 
 

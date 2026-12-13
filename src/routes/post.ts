@@ -17,6 +17,7 @@ import { optionalAuthenticate } from "../plugins/optionalAuthenticate.js";
 import { getCategoryById } from "../data/category.js";
 import { authenticate } from "../plugins/authenticate.js";
 import { requireModerator } from "../plugins/requireModerator.js";
+import { isUniqueConstraintViolation } from "../utils/database-errors.js";
 
 export async function postRoutes(app: FastifyInstance) {
   async function toPublicPost(post: any) {
@@ -96,6 +97,12 @@ export async function postRoutes(app: FastifyInstance) {
 
       return reply.code(201).send(await toPublicPost(post));
     } catch (error) {
+      if (isUniqueConstraintViolation(error, "post_audioId_key")) {
+        return reply.code(409).send({
+          error: "Audio Already Used",
+          message: "This audio is already attached to a post",
+        });
+      }
       if (error instanceof Error) {
         if (error.message === "AUDIO_NOT_FOUND") {
           return reply.code(404).send({ error: "Audio Not Found" });

@@ -6,6 +6,7 @@ import {
     deleteReshare,
 } from "../data/reshare.js";
 import { authenticate } from "../plugins/authenticate.js";
+import { isUniqueConstraintViolation } from "../utils/database-errors.js";
 
 export async function reshareRoutes(app: FastifyInstance) {
 
@@ -36,6 +37,13 @@ export async function reshareRoutes(app: FastifyInstance) {
 
             return reply.code(201).send(reshare);
         } catch (error) {
+            if (
+                isUniqueConstraintViolation(error, "reshare_userId_postId_key")
+            ) {
+                return reply.code(409).send({
+                    error: "Reshare already exists",
+                });
+            }
             if (error instanceof Error) {
                 if (error.message === "POST_NOT_FOUND") {
                     return reply.code(404).send({
