@@ -26,3 +26,6 @@ voca-backup.sql
 /postman/globals/
 /postman/environments/
 /postman/*.local.postman_environment.json
+
+# Release environment credentials
+/.env.release

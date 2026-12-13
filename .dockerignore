@@ -1,0 +1,23 @@
+# Exclude everything by default
+**
+
+# Application build inputs
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/
+!src/**
+
+# Never include environment files
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+
+# Exclude tests from the application image
+**/*.test.ts
+**/*.test.js
+**/*.test.mjs
+
+# Exclude manual database test scripts
+src/prisma/test-db.ts
