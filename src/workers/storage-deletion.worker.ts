@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { pgPool } from "../config/postgres.js";
 import { audioStorage } from "../services/audio-storage-instance.js";
-import cloudinary from "../config/cloudinary.js";
+import { getCloudinary } from "../config/cloudinary.js";
 import type { Job } from "bullmq";
 import type { StorageDeletionJobData } from "../queues/storage-deletion.queue.js";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -154,7 +154,7 @@ export async function deleteStorageObject(
                 throw new Error("Missing Cloudinary public ID");
             }
 
-            const result = await cloudinary.uploader.destroy(
+            const result = await getCloudinary().uploader.destroy(
                 job.cloudinaryPublicId,
                 { resource_type: "video" }
             );
